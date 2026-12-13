@@ -1,0 +1,206 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { api, errorMessage, type CatalogItem, type Product } from './api'
+
+interface Lists {
+  suppliers: CatalogItem[]
+  productTypes: CatalogItem[]
+}
+
+/** A Reseller's own Products. */
+export function ProductsPage() {
+  const [products, setProducts] = useState<Product[] | null>(null)
+  const [lists, setLists] = useState<Lists | null>(null)
+  const [editing, setEditing] = useState<Product | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const reload = () => api.listProducts().then(setProducts, (err) => setError(errorMessage(err)))
+  useEffect(() => {
+    void reload()
+    // Resellers get only the entries they can pick (not Disabled).
+    Promise.all([api.suppliers.list(), api.productTypes.list()]).then(
+      ([suppliers, productTypes]) => setLists({ suppliers, productTypes }),
+      (err) => setError(errorMessage(err)),
+    )
+  }, [])
+
+  return (
+    <section className="stack">
+      <h2>Products</h2>
+      {lists && <CreateProductForm lists={lists} onCreated={reload} />}
+      {error && <p className="error" role="alert">{error}</p>}
+      {products && products.length === 0 && <p className="empty">No Products yet.</p>}
+      {products && products.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Product Code</th>
+              <th>Supplier</th>
+              <th>Product Type</th>
+              <th aria-label="Actions" />
+            </tr>
+          </thead>
+          <tbody>
+            {products.map((p) => (
+              <tr key={p.id} className={p.disabled ? 'muted' : undefined}>
+                <td>{p.name}</td>
+                <td>{p.productCode ?? '—'}</td>
+                <td>{p.supplier.name}</td>
+                <td>{p.productType.name}</td>
+                <td className="actions">
+                  <button className="link" onClick={() => setEditing(p)}>
+                    Edit
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {editing && lists && (
+        <EditProductForm
+          key={editing.id}
+          product={editing}
+          productTypes={lists.productTypes}
+          onDone={() => {
+            setEditing(null)
+            void reload()
+          }}
+          onCancel={() => setEditing(null)}
+        />
+      )}
+    </section>
+  )
+}
+
+function CreateProductForm({ lists, onCreated }: { lists: Lists; onCreated: () => void }) {
+  const empty = { name: '', productCode: '', supplierId: '', productTypeId: '' }
+  const [form, setForm] = useState(empty)
+  const [error, setError] = useState<string | null>(null)
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    setError(null)
+    try {
+      await api.createProduct({ ...form, productCode: form.productCode || null })
+      setForm(empty)
+      onCreated()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  return (
+    <form className="panel" onSubmit={onSubmit}>
+      <h3>New Product</h3>
+      <div className="row">
+        <label>
+          Name
+          <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </label>
+        <label>
+          Product Code <small>(optional)</small>
+          <input value={form.productCode} onChange={(e) => setForm({ ...form, productCode: e.target.value })} />
+        </label>
+        <label>
+          Supplier
+          <select required value={form.supplierId} onChange={(e) => setForm({ ...form, supplierId: e.target.value })}>
+            <option value="" disabled>
+              Choose…
+            </option>
+            {lists.suppliers.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Product Type
+          <select
+            required
+            value={form.productTypeId}
+            onChange={(e) => setForm({ ...form, productTypeId: e.target.value })}
+          >
+            <option value="" disabled>
+              Choose…
+            </option>
+            {lists.productTypes.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit">Create</button>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+    </form>
+  )
+}
+
+function EditProductForm({
+  product,
+  productTypes,
+  onDone,
+  onCancel,
+}: {
+  product: Product
+  productTypes: CatalogItem[]
+  onDone: () => void
+  onCancel: () => void
+}) {
+  const [name, setName] = useState(product.name)
+  const [productCode, setProductCode] = useState(product.productCode ?? '')
+  const [productTypeId, setProductTypeId] = useState(product.productType.id)
+  const [error, setError] = useState<string | null>(null)
+  // A Product Type Disabled after it was picked isn't in the list; keep it selectable.
+  const typeOptions = productTypes.some((t) => t.id === product.productType.id)
+    ? productTypes
+    : [{ ...product.productType, disabled: true }, ...productTypes]
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    try {
+      await api.updateProduct(product.id, { name, productCode: productCode || null, productTypeId })
+      onDone()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  return (
+    <form className="panel" onSubmit={onSubmit}>
+      <h3>Edit {product.name}</h3>
+      <div className="row">
+        <label>
+          Name
+          <input required value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label>
+          Product Code <small>(optional)</small>
+          <input value={productCode} onChange={(e) => setProductCode(e.target.value)} />
+        </label>
+        <label>
+          Supplier <small>(can't change)</small>
+          <input value={product.supplier.name} disabled />
+        </label>
+        <label>
+          Product Type
+          <select value={productTypeId} onChange={(e) => setProductTypeId(e.target.value)}>
+            {typeOptions.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit">Save</button>
+        <button type="button" className="secondary" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+    </form>
+  )
+}

@@ -55,3 +55,4 @@ button.link.danger { color: #b42318; }
 form.inline { display: flex; gap: 0.5rem; }
 form.inline input { padding: 0.3rem 0.5rem; }
 form.inline button { padding: 0.3rem 0.8rem; }
+input:disabled { background: #f6f7f9; color: #57606a; }

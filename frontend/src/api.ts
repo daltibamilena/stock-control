@@ -69,6 +69,25 @@ export function catalogApi(path: '/suppliers' | '/product-types') {
 }
 export type CatalogApi = ReturnType<typeof catalogApi>
 
+export interface Product {
+  id: string
+  name: string
+  productCode: string | null
+  supplier: { id: string; name: string }
+  productType: { id: string; name: string }
+  disabled: boolean
+}
+
+export interface NewProduct {
+  name: string
+  productCode: string | null
+  supplierId: string
+  productTypeId: string
+}
+
+/** A Product's Supplier never changes, so it isn't here. */
+export type ProductChanges = Partial<Pick<NewProduct, 'name' | 'productCode' | 'productTypeId'>>
+
 export const api = {
   me: () => request<Account>('GET', '/auth/me'),
   login: (email: string, password: string) =>
@@ -84,4 +103,8 @@ export const api = {
 
   suppliers: catalogApi('/suppliers'),
   productTypes: catalogApi('/product-types'),
+
+  listProducts: () => request<Product[]>('GET', '/products'),
+  createProduct: (input: NewProduct) => request<Product>('POST', '/products', input),
+  updateProduct: (id: string, changes: ProductChanges) => request<Product>('PATCH', `/products/${id}`, changes),
 }

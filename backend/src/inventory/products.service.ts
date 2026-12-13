@@ -1,0 +1,109 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
+import type { Account } from '../accounts/account.entity.js';
+import { ProductTypeEntity } from '../catalog/product-type.entity.js';
+import { SupplierEntity } from '../catalog/supplier.entity.js';
+import { inventoryOwner } from './owner.js';
+import { ProductEntity, toProduct, type Product } from './product.entity.js';
+
+export interface NewProduct {
+  name: string;
+  productCode?: string | null;
+  supplierId: string;
+  productTypeId: string;
+}
+
+/** What can change on a Product. The Supplier can't. */
+export interface ProductChanges {
+  name?: string;
+  productCode?: string | null;
+  productTypeId?: string;
+}
+
+const RELATIONS = { supplier: true, productType: true } as const;
+
+@Injectable()
+export class ProductsService {
+  constructor(@InjectDataSource() private readonly db: DataSource) {}
+
+  async createProduct(actor: Account, input: NewProduct): Promise<Product> {
+    const resellerId = inventoryOwner(actor);
+    return this.db.transaction(async (tx) => {
+      // Lock the picked entries so they can't be Disabled while this Product is created.
+      await requireActive(tx, SupplierEntity, input.supplierId, 'Supplier');
+      await requireActive(tx, ProductTypeEntity, input.productTypeId, 'Product Type');
+      const repo = tx.getRepository(ProductEntity);
+      const { id } = await repo.save(
+        repo.create({
+          resellerId,
+          name: input.name.trim(),
+          productCode: normalizeCode(input.productCode),
+          supplierId: input.supplierId,
+          productTypeId: input.productTypeId,
+          disabledAt: null,
+        }),
+      );
+      return toProduct(await repo.findOneOrFail({ where: { id }, relations: RELATIONS }));
+    });
+  }
+
+  /** The owner's Products, by name. */
+  async listProducts(actor: Account): Promise<Product[]> {
+    const resellerId = inventoryOwner(actor);
+    const rows = await this.db.getRepository(ProductEntity).find({
+      where: { resellerId },
+      relations: RELATIONS,
+      order: { name: 'ASC', createdAt: 'ASC' },
+    });
+    return rows.map(toProduct);
+  }
+
+  async getProduct(actor: Account, id: string): Promise<Product> {
+    return toProduct(await this.findOwned(this.db.manager, inventoryOwner(actor), id));
+  }
+
+  async updateProduct(actor: Account, id: string, changes: ProductChanges): Promise<Product> {
+    const resellerId = inventoryOwner(actor);
+    return this.db.transaction(async (tx) => {
+      const row = await this.findOwned(tx, resellerId, id);
+      if (changes.productTypeId !== undefined && changes.productTypeId !== row.productTypeId) {
+        await requireActive(tx, ProductTypeEntity, changes.productTypeId, 'Product Type');
+        row.productTypeId = changes.productTypeId;
+      }
+      if (changes.name !== undefined) row.name = changes.name.trim();
+      if (changes.productCode !== undefined) row.productCode = normalizeCode(changes.productCode);
+      const repo = tx.getRepository(ProductEntity);
+      await repo.update(
+        { id },
+        { name: row.name, productCode: row.productCode, productTypeId: row.productTypeId },
+      );
+      return toProduct(await repo.findOneOrFail({ where: { id }, relations: RELATIONS }));
+    });
+  }
+
+  /** The Product if the owner has it; otherwise not found, whoever else might own it. */
+  private async findOwned(em: EntityManager, resellerId: string, id: string): Promise<ProductEntity> {
+    const row = await em.getRepository(ProductEntity).findOne({ where: { id, resellerId }, relations: RELATIONS });
+    if (!row) throw new NotFoundException('Product not found');
+    return row;
+  }
+}
+
+/** Empty codes are no code. */
+function normalizeCode(code: string | null | undefined): string | null {
+  const trimmed = code?.trim();
+  return trimmed ? trimmed : null;
+}
+
+/** Refuses an entry that doesn't exist or is Disabled, and locks it for the transaction. */
+async function requireActive(
+  tx: EntityManager,
+  entity: typeof SupplierEntity | typeof ProductTypeEntity,
+  id: string,
+  label: string,
+): Promise<void> {
+  const row = await tx.getRepository(entity).findOne({ where: { id }, lock: { mode: 'pessimistic_read' } });
+  if (!row) throw new BadRequestException(`${label} not found`);
+  if (row.disabledAt !== null) throw new BadRequestException(`${label} is Disabled and can't be picked`);
+}

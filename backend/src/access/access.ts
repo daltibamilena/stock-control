@@ -5,11 +5,15 @@ import type { Account, Role } from '../accounts/account.entity.js';
  * Every role check goes through here, so configurable roles can later
  * replace this table without touching the modules.
  */
-export type Permission = 'accounts.manage' | 'catalog.manage';
+export type Permission =
+  | 'accounts.manage'
+  | 'catalog.manage'
+  /** Holding stock: owning Products, Purchases and Stock Exits. */
+  | 'inventory.hold';
 
 const PERMISSIONS: Record<Role, readonly Permission[]> = {
   admin: ['accounts.manage', 'catalog.manage'],
-  reseller: [],
+  reseller: ['inventory.hold'],
 };
 
 export function can(actor: Account, permission: Permission): boolean {

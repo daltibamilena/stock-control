@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AccountsPage } from './AccountsPage'
 import { api, type Account } from './api'
 import { CatalogListPage } from './CatalogListPage'
+import { ProductsPage } from './ProductsPage'
 import { useAuth } from './use-auth'
 
 const ADMIN_PAGES = ['Accounts', 'Suppliers', 'Product Types'] as const
@@ -33,7 +34,7 @@ export function HomePage({ account }: { account: Account }) {
         </span>
       </header>
       <main className="page">
-        {!isAdmin && <p className="empty">Nothing here yet.</p>}
+        {!isAdmin && <ProductsPage />}
         {isAdmin && page === 'Accounts' && <AccountsPage me={account} />}
         {isAdmin && page === 'Suppliers' && <CatalogListPage title="Suppliers" noun="Supplier" source={api.suppliers} />}
         {isAdmin && page === 'Product Types' && (

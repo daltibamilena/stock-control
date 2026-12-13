@@ -4,13 +4,13 @@
 
 **Blocked by:** 02, 03, 04
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Creating a Product requires a name, a Supplier and a Product Type; the Product Code is optional.
-- [ ] Two Products of the same Reseller may share a Product Code.
-- [ ] Disabled Suppliers and Product Types cannot be picked.
-- [ ] Name, Product Code and Product Type can be edited; changing the Supplier is refused.
-- [ ] A Reseller lists only their own Products.
-- [ ] Reading or editing another Reseller's Product behaves as not found.
-- [ ] An Admin cannot create a Product for themselves.
-- [ ] Deleting a Supplier or Product Type that a Product uses is refused with a 409 suggesting Disable (ticket 03 relies on the foreign key for this).
+- [x] Creating a Product requires a name, a Supplier and a Product Type; the Product Code is optional.
+- [x] Two Products of the same Reseller may share a Product Code.
+- [x] Disabled Suppliers and Product Types cannot be picked.
+- [x] Name, Product Code and Product Type can be edited; changing the Supplier is refused.
+- [x] A Reseller lists only their own Products.
+- [x] Reading or editing another Reseller's Product behaves as not found.
+- [x] An Admin cannot create a Product for themselves.
+- [x] Deleting a Supplier or Product Type that a Product uses is refused with a 409 suggesting Disable (ticket 03 relies on the foreign key for this).
