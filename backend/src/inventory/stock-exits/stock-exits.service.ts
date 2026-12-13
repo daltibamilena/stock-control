@@ -1,9 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
-import { inventoryOwner, type InventoryActor } from './owner.js';
+import { inventoryOwner, type InventoryActor } from '../core/owner.js';
 import { StockExitEntity, type ExitReason, type StockExit } from './stock-exit.entity.js';
-import { lockOwnedPurchase, purchaseOnHand } from './stock.js';
+import { lockOwnedPurchase, purchaseOnHand } from '../core/stock.js';
 
 export interface NewStockExit {
   purchaseId: string;

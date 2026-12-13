@@ -1,7 +1,7 @@
 import { BadRequestException, NotFoundException, createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { can, requirePermission } from '../access/access.js';
-import { AccountEntity, type Account } from '../accounts/account.entity.js';
+import { can, requirePermission } from '../../access/access.js';
+import { AccountEntity, type Account } from '../../accounts/account.entity.js';
 
 /** The request header an Admin sends to name the Reseller they act for. */
 export const ACT_FOR_HEADER = 'x-act-for';

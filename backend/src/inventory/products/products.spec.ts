@@ -5,11 +5,11 @@ import {
   NotFoundException,
   type INestApplication,
 } from '@nestjs/common';
-import type { Account } from '../accounts/account.entity.js';
-import type { CatalogItem } from '../catalog/catalog-list.js';
-import { ProductTypesService, SuppliersService } from '../catalog/catalog.services.js';
-import { seedAdmin, seedCatalog, seedReseller } from '../testing/fixtures.js';
-import { createTestApp, resetDatabase } from '../testing/test-app.js';
+import type { Account } from '../../accounts/account.entity.js';
+import type { CatalogItem } from '../../catalog/catalog-list.js';
+import { ProductTypesService, SuppliersService } from '../../catalog/catalog.services.js';
+import { seedAdmin, seedCatalog, seedReseller } from '../../testing/fixtures.js';
+import { createTestApp, resetDatabase } from '../../testing/test-app.js';
 import { ProductsService, type NewProduct } from './products.service.js';
 
 describe('Products', () => {

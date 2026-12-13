@@ -1,8 +1,8 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
-import { ProductTypeEntity } from '../catalog/product-type.entity.js';
-import { SupplierEntity } from '../catalog/supplier.entity.js';
-import type { Money } from './money.js';
-import type { ProductStock } from './stock.js';
+import { ProductTypeEntity } from '../../catalog/product-type.entity.js';
+import { SupplierEntity } from '../../catalog/supplier.entity.js';
+import type { Money } from '../core/money.js';
+import type { ProductStock } from '../core/stock.js';
 
 /** A kind of physical good a Reseller holds and sells. Each Reseller has their own. */
 @Entity('products')

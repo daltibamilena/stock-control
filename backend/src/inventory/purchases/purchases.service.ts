@@ -1,11 +1,11 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
-import type { Money } from './money.js';
-import { inventoryOwner, type InventoryActor } from './owner.js';
-import { ProductEntity } from './product.entity.js';
+import type { Money } from '../core/money.js';
+import { inventoryOwner, type InventoryActor } from '../core/owner.js';
+import { ProductEntity } from '../products/product.entity.js';
 import { PurchaseEntity, type Purchase } from './purchase.entity.js';
-import { exitedFromPurchase, lockOwnedPurchase, purchaseOnHand } from './stock.js';
+import { exitedFromPurchase, lockOwnedPurchase, purchaseOnHand } from '../core/stock.js';
 
 export type PurchaseChanges = Partial<NewPurchase>;
 

@@ -1,15 +1,15 @@
 import { Module } from '@nestjs/common';
-import { ProductsController } from './products.controller.js';
-import { ProductsService } from './products.service.js';
-import { PurchasesController } from './purchases.controller.js';
-import { PurchasesService } from './purchases.service.js';
-import { StockExitsController } from './stock-exits.controller.js';
-import { StockExitsService } from './stock-exits.service.js';
+import { ProductsModule } from './products/products.module.js';
+import { PurchasesModule } from './purchases/purchases.module.js';
+import { StockExitsModule } from './stock-exits/stock-exits.module.js';
 
-/** A Reseller's own stock: Products (then Purchases and Stock Exits). Holds every stock rule. */
+/**
+ * A Reseller's own stock. Each part is its own module; the rules they share
+ * (who owns the stock, how On Hand is calculated, the Purchase lock) live in
+ * `core/`, which the modules use and which uses none of them.
+ */
 @Module({
-  controllers: [ProductsController, PurchasesController, StockExitsController],
-  providers: [ProductsService, PurchasesService, StockExitsService],
-  exports: [ProductsService, PurchasesService, StockExitsService],
+  imports: [ProductsModule, PurchasesModule, StockExitsModule],
+  exports: [ProductsModule, PurchasesModule, StockExitsModule],
 })
 export class InventoryModule {}

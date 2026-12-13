@@ -1,4 +1,4 @@
-import { CurrentInventoryActor, type InventoryActor } from './owner.js';
+import { CurrentInventoryActor, type InventoryActor } from '../core/owner.js';
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { EXIT_REASONS, type StockExit } from './stock-exit.entity.js';

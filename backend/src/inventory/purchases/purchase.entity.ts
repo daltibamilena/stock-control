@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
-import { MONEY_COLUMN, type Money } from './money.js';
-import { ProductEntity } from './product.entity.js';
+import { MONEY_COLUMN, type Money } from '../core/money.js';
+import { ProductEntity } from '../products/product.entity.js';
 
 /** One acquisition of a Product: a quantity bought on a date at a Unit Cost, with the Suggested Price at the time. */
 @Entity('purchases')

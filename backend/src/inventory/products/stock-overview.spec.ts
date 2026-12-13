@@ -1,11 +1,11 @@
 import type { INestApplication } from '@nestjs/common';
-import type { Account } from '../accounts/account.entity.js';
-import { ProductTypesService, SuppliersService } from '../catalog/catalog.services.js';
-import { seedAdmin, seedCatalog, seedReseller } from '../testing/fixtures.js';
-import { createTestApp, resetDatabase } from '../testing/test-app.js';
+import type { Account } from '../../accounts/account.entity.js';
+import { ProductTypesService, SuppliersService } from '../../catalog/catalog.services.js';
+import { seedAdmin, seedCatalog, seedReseller } from '../../testing/fixtures.js';
+import { createTestApp, resetDatabase } from '../../testing/test-app.js';
 import { ProductsService } from './products.service.js';
-import { PurchasesService } from './purchases.service.js';
-import { StockExitsService } from './stock-exits.service.js';
+import { PurchasesService } from '../purchases/purchases.service.js';
+import { StockExitsService } from '../stock-exits/stock-exits.service.js';
 
 describe('Stock overview and Product search', () => {
   let app: INestApplication;

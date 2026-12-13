@@ -1,7 +1,7 @@
-import { CurrentInventoryActor, type InventoryActor } from './owner.js';
+import { CurrentInventoryActor, type InventoryActor } from '../core/owner.js';
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
-import { PositiveMoney } from './money.js';
+import { PositiveMoney } from '../core/money.js';
 import type { Purchase } from './purchase.entity.js';
 import { PurchasesService } from './purchases.service.js';
 

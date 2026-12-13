@@ -1,11 +1,11 @@
 import { ConflictException, NotFoundException, type INestApplication } from '@nestjs/common';
-import type { Account } from '../accounts/account.entity.js';
-import { seedAdmin, seedCatalog, seedReseller } from '../testing/fixtures.js';
-import { createTestApp, resetDatabase } from '../testing/test-app.js';
+import type { Account } from '../../accounts/account.entity.js';
+import { seedAdmin, seedCatalog, seedReseller } from '../../testing/fixtures.js';
+import { createTestApp, resetDatabase } from '../../testing/test-app.js';
 import type { Product } from './product.entity.js';
 import { ProductsService } from './products.service.js';
-import { PurchasesService, type NewPurchase } from './purchases.service.js';
-import { StockExitsService } from './stock-exits.service.js';
+import { PurchasesService, type NewPurchase } from '../purchases/purchases.service.js';
+import { StockExitsService } from '../stock-exits/stock-exits.service.js';
 
 describe('Disabling and deleting Products', () => {
   let app: INestApplication;

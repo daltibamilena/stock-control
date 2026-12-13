@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
-import { PurchaseEntity } from './purchase.entity.js';
+import { PurchaseEntity } from '../purchases/purchase.entity.js';
 
 /** Why stock left (see GLOSSARY.md). */
 export const EXIT_REASONS = ['sold', 'personal_use_or_gift', 'damaged_or_lost', 'returned_to_supplier'] as const;

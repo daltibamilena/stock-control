@@ -1,11 +1,11 @@
 import { ConflictException, NotFoundException, type INestApplication } from '@nestjs/common';
-import type { Account } from '../accounts/account.entity.js';
-import { seedAdmin, seedCatalog, seedReseller } from '../testing/fixtures.js';
-import { createTestApp, resetDatabase } from '../testing/test-app.js';
-import type { Product } from './product.entity.js';
-import type { Purchase } from './purchase.entity.js';
-import { ProductsService } from './products.service.js';
-import { PurchasesService } from './purchases.service.js';
+import type { Account } from '../../accounts/account.entity.js';
+import { seedAdmin, seedCatalog, seedReseller } from '../../testing/fixtures.js';
+import { createTestApp, resetDatabase } from '../../testing/test-app.js';
+import type { Product } from '../products/product.entity.js';
+import type { Purchase } from '../purchases/purchase.entity.js';
+import { ProductsService } from '../products/products.service.js';
+import { PurchasesService } from '../purchases/purchases.service.js';
 import { StockExitsService, type NewStockExit } from './stock-exits.service.js';
 
 describe('Stock Exits', () => {

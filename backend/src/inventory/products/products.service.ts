@@ -1,13 +1,13 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Brackets, DataSource, type EntityManager } from 'typeorm';
-import type { Money } from './money.js';
-import { FOREIGN_KEY_VIOLATION, isPostgresError } from '../database/postgres-errors.js';
-import { ProductTypeEntity } from '../catalog/product-type.entity.js';
-import { SupplierEntity } from '../catalog/supplier.entity.js';
-import { inventoryOwner, type InventoryActor } from './owner.js';
+import type { Money } from '../core/money.js';
+import { FOREIGN_KEY_VIOLATION, isPostgresError } from '../../database/postgres-errors.js';
+import { ProductTypeEntity } from '../../catalog/product-type.entity.js';
+import { SupplierEntity } from '../../catalog/supplier.entity.js';
+import { inventoryOwner, type InventoryActor } from '../core/owner.js';
 import { ProductEntity, toProduct, type Product } from './product.entity.js';
-import { productStock, stockTotals } from './stock.js';
+import { productStock, stockTotals } from '../core/stock.js';
 
 export interface NewProduct {
   name: string;
