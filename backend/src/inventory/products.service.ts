@@ -6,6 +6,7 @@ import { ProductTypeEntity } from '../catalog/product-type.entity.js';
 import { SupplierEntity } from '../catalog/supplier.entity.js';
 import { inventoryOwner } from './owner.js';
 import { ProductEntity, toProduct, type Product } from './product.entity.js';
+import { productStock } from './stock.js';
 
 export interface NewProduct {
   name: string;
@@ -44,7 +45,7 @@ export class ProductsService {
           disabledAt: null,
         }),
       );
-      return toProduct(await repo.findOneOrFail({ where: { id }, relations: RELATIONS }));
+      return withStock(tx, await repo.findOneOrFail({ where: { id }, relations: RELATIONS }));
     });
   }
 
@@ -56,11 +57,12 @@ export class ProductsService {
       relations: RELATIONS,
       order: { name: 'ASC', createdAt: 'ASC' },
     });
-    return rows.map(toProduct);
+    const stock = await productStock(this.db.manager, rows.map((r) => r.id));
+    return rows.map((r) => toProduct(r, stock.get(r.id)));
   }
 
   async getProduct(actor: Account, id: string): Promise<Product> {
-    return toProduct(await this.findOwned(this.db.manager, inventoryOwner(actor), id));
+    return withStock(this.db.manager, await this.findOwned(this.db.manager, inventoryOwner(actor), id));
   }
 
   async updateProduct(actor: Account, id: string, changes: ProductChanges): Promise<Product> {
@@ -78,7 +80,7 @@ export class ProductsService {
         { id },
         { name: row.name, productCode: row.productCode, productTypeId: row.productTypeId },
       );
-      return toProduct(await repo.findOneOrFail({ where: { id }, relations: RELATIONS }));
+      return withStock(tx, await repo.findOneOrFail({ where: { id }, relations: RELATIONS }));
     });
   }
 
@@ -88,6 +90,10 @@ export class ProductsService {
     if (!row) throw new NotFoundException('Product not found');
     return row;
   }
+}
+
+async function withStock(em: EntityManager, row: ProductEntity): Promise<Product> {
+  return toProduct(row, (await productStock(em, [row.id])).get(row.id));
 }
 
 /** Empty codes are no code. */

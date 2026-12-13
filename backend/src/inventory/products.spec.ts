@@ -52,6 +52,8 @@ describe('Products', () => {
         supplier: { id: natura.id, name: 'Natura' },
         productType: { id: perfume.id, name: 'Perfume' },
         disabled: false,
+        onHand: 0,
+        suggestedPrice: null,
       });
     });
 

@@ -76,7 +76,26 @@ export interface Product {
   supplier: { id: string; name: string }
   productType: { id: string; name: string }
   disabled: boolean
+  onHand: number
+  /** From the latest Purchase; null before the first. */
+  suggestedPrice: Money | null
 }
+
+/** R$ as an exact decimal string, e.g. "89.90". */
+export type Money = string
+
+export interface Purchase {
+  id: string
+  product: { id: string; name: string }
+  quantity: number
+  /** YYYY-MM-DD */
+  purchasedOn: string
+  unitCost: Money
+  suggestedPrice: Money
+  onHand: number
+}
+
+export type NewPurchase = Pick<Purchase, 'quantity' | 'purchasedOn' | 'unitCost' | 'suggestedPrice'>
 
 export interface NewProduct {
   name: string
@@ -107,4 +126,10 @@ export const api = {
   listProducts: () => request<Product[]>('GET', '/products'),
   createProduct: (input: NewProduct) => request<Product>('POST', '/products', input),
   updateProduct: (id: string, changes: ProductChanges) => request<Product>('PATCH', `/products/${id}`, changes),
+  getProduct: (id: string) => request<Product>('GET', `/products/${id}`),
+
+  listPurchases: () => request<Purchase[]>('GET', '/purchases'),
+  listProductPurchases: (productId: string) => request<Purchase[]>('GET', `/products/${productId}/purchases`),
+  recordPurchase: (productId: string, input: NewPurchase) =>
+    request<Purchase>('POST', `/products/${productId}/purchases`, input),
 }

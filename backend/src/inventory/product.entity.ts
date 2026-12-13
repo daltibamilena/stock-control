@@ -1,6 +1,8 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { ProductTypeEntity } from '../catalog/product-type.entity.js';
 import { SupplierEntity } from '../catalog/supplier.entity.js';
+import type { Money } from './money.js';
+import type { ProductStock } from './stock.js';
 
 /** A kind of physical good a Reseller holds and sells. Each Reseller has their own. */
 @Entity('products')
@@ -49,10 +51,14 @@ export interface Product {
   supplier: { id: string; name: string };
   productType: { id: string; name: string };
   disabled: boolean;
+  /** Units held across all its Purchases. */
+  onHand: number;
+  /** From its latest Purchase; null before the first. */
+  suggestedPrice: Money | null;
 }
 
 /** Needs `supplier` and `productType` loaded. */
-export function toProduct(row: ProductEntity): Product {
+export function toProduct(row: ProductEntity, stock: ProductStock | undefined): Product {
   return {
     id: row.id,
     name: row.name,
@@ -60,5 +66,7 @@ export function toProduct(row: ProductEntity): Product {
     supplier: { id: row.supplier.id, name: row.supplier.name },
     productType: { id: row.productType.id, name: row.productType.name },
     disabled: row.disabledAt !== null,
+    onHand: stock?.onHand ?? 0,
+    suggestedPrice: stock?.suggestedPrice ?? null,
   };
 }

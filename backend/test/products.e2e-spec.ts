@@ -41,3 +41,57 @@ describe('Products over HTTP', () => {
     await write('patch', `/api/products/${product.id}`, { supplierId: ids.supplierId }).expect(400);
   });
 });
+
+describe('Purchases over HTTP', () => {
+  let app: INestApplication;
+  let productId: string;
+  let cookie: string;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+  });
+  beforeEach(async () => {
+    await resetDatabase(app);
+    const admin = await seedAdmin(app, 'admin@example.com');
+    await seedReseller(app, admin, 'bia@example.com');
+    const { supplier, productType } = await seedCatalog(app, admin);
+    const login = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .set('Origin', TEST_WEB_ORIGIN)
+      .send({ email: 'bia@example.com', password: TEST_PASSWORD });
+    cookie = (login.headers['set-cookie'] as unknown as string[])[0].split(';')[0];
+    const created = await request(app.getHttpServer())
+      .post('/api/products')
+      .set('Origin', TEST_WEB_ORIGIN)
+      .set('Cookie', cookie)
+      .send({ name: 'Essencial', supplierId: supplier.id, productTypeId: productType.id });
+    productId = created.body.id;
+  });
+  afterAll(() => app.close());
+
+  const record = (body: object) =>
+    request(app.getHttpServer())
+      .post(`/api/products/${productId}/purchases`)
+      .set('Origin', TEST_WEB_ORIGIN)
+      .set('Cookie', cookie)
+      .send(body);
+  const valid = { quantity: 10, purchasedOn: '2026-11-01', unitCost: '20.00', suggestedPrice: '39.90' };
+
+  it('records a Purchase and shows it in On Hand', async () => {
+    await record(valid).expect(201);
+    const product = await request(app.getHttpServer()).get(`/api/products/${productId}`).set('Cookie', cookie).expect(200);
+    expect(product.body).toMatchObject({ onHand: 10, suggestedPrice: '39.90' });
+  });
+
+  it.each([
+    ['a zero quantity', { quantity: 0 }],
+    ['a fractional quantity', { quantity: 1.5 }],
+    ['a zero Unit Cost', { unitCost: '0.00' }],
+    ['a negative Unit Cost', { unitCost: '-5.00' }],
+    ['more than two decimals', { unitCost: '1.999' }],
+    ['money as a number', { suggestedPrice: 39.9 }],
+    ['an invalid date', { purchasedOn: '2026-02-30' }],
+  ])('rejects %s with 400', async (_label, override) => {
+    await record({ ...valid, ...override }).expect(400);
+  });
+});

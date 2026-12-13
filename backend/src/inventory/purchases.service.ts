@@ -1,0 +1,89 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
+import type { Account } from '../accounts/account.entity.js';
+import type { Money } from './money.js';
+import { inventoryOwner } from './owner.js';
+import { ProductEntity } from './product.entity.js';
+import { PurchaseEntity, type Purchase } from './purchase.entity.js';
+import { purchaseOnHand } from './stock.js';
+
+export interface NewPurchase {
+  quantity: number;
+  /** `YYYY-MM-DD`. */
+  purchasedOn: string;
+  unitCost: Money;
+  suggestedPrice: Money;
+}
+
+@Injectable()
+export class PurchasesService {
+  constructor(@InjectDataSource() private readonly db: DataSource) {}
+
+  async recordPurchase(actor: Account, productId: string, input: NewPurchase): Promise<Purchase> {
+    const resellerId = inventoryOwner(actor);
+    return this.db.transaction(async (tx) => {
+      await requireOwnedProduct(tx, resellerId, productId, { lock: true });
+      const repo = tx.getRepository(PurchaseEntity);
+      const { id } = await repo.save(repo.create({ productId, ...input }));
+      const [purchase] = await this.load(tx, { ids: [id] });
+      return purchase;
+    });
+  }
+
+  /** The owner's Purchases across Products, newest first. */
+  async listPurchases(actor: Account): Promise<Purchase[]> {
+    return this.load(this.db.manager, { resellerId: inventoryOwner(actor) });
+  }
+
+  /** One Product's Purchases, newest first. Another Reseller's Product is not found. */
+  async listProductPurchases(actor: Account, productId: string): Promise<Purchase[]> {
+    const resellerId = inventoryOwner(actor);
+    await requireOwnedProduct(this.db.manager, resellerId, productId);
+    return this.load(this.db.manager, { resellerId, productId });
+  }
+
+  private async load(
+    em: EntityManager,
+    filter: { ids?: string[]; resellerId?: string; productId?: string },
+  ): Promise<Purchase[]> {
+    const query = em
+      .getRepository(PurchaseEntity)
+      .createQueryBuilder('purchase')
+      .innerJoinAndSelect('purchase.product', 'product')
+      .orderBy('purchase.purchased_on', 'DESC')
+      .addOrderBy('purchase.created_at', 'DESC');
+    if (filter.ids) query.andWhere('purchase.id IN (:...ids)', { ids: filter.ids });
+    if (filter.resellerId) query.andWhere('product.reseller_id = :resellerId', { resellerId: filter.resellerId });
+    if (filter.productId) query.andWhere('purchase.product_id = :productId', { productId: filter.productId });
+    const rows = await query.getMany();
+    const onHand = await purchaseOnHand(em, rows.map((r) => r.id));
+    return rows.map((r) => ({
+      id: r.id,
+      product: { id: r.product.id, name: r.product.name },
+      quantity: r.quantity,
+      purchasedOn: r.purchasedOn,
+      unitCost: r.unitCost,
+      suggestedPrice: r.suggestedPrice,
+      onHand: onHand.get(r.id) ?? 0,
+    }));
+  }
+}
+
+/**
+ * Not found unless the owner has this Product. With `lock` (inside a
+ * transaction), it can't change, e.g. be Disabled, until the transaction ends.
+ */
+async function requireOwnedProduct(
+  em: EntityManager,
+  resellerId: string,
+  productId: string,
+  { lock = false } = {},
+): Promise<ProductEntity> {
+  const product = await em.getRepository(ProductEntity).findOne({
+    where: { id: productId, resellerId },
+    lock: lock ? { mode: 'pessimistic_read' } : undefined,
+  });
+  if (!product) throw new NotFoundException('Product not found');
+  return product;
+}

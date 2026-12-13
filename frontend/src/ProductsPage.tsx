@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage, type CatalogItem, type Product } from './api'
+import { formatMoney } from './format'
+import { ProductDetail } from './ProductDetail'
 
 interface Lists {
   suppliers: CatalogItem[]
@@ -12,6 +14,7 @@ export function ProductsPage() {
   const [lists, setLists] = useState<Lists | null>(null)
   const [editing, setEditing] = useState<Product | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
 
   const reload = () => api.listProducts().then(setProducts, (err) => setError(errorMessage(err)))
   useEffect(() => {
@@ -22,6 +25,18 @@ export function ProductsPage() {
       (err) => setError(errorMessage(err)),
     )
   }, [])
+
+  if (openId) {
+    return (
+      <ProductDetail
+        productId={openId}
+        onBack={() => {
+          setOpenId(null)
+          void reload()
+        }}
+      />
+    )
+  }
 
   return (
     <section className="stack">
@@ -37,16 +52,24 @@ export function ProductsPage() {
               <th>Product Code</th>
               <th>Supplier</th>
               <th>Product Type</th>
+              <th className="num">On Hand</th>
+              <th className="num">Suggested Price</th>
               <th aria-label="Actions" />
             </tr>
           </thead>
           <tbody>
             {products.map((p) => (
               <tr key={p.id} className={p.disabled ? 'muted' : undefined}>
-                <td>{p.name}</td>
+                <td>
+                  <button className="link name" onClick={() => setOpenId(p.id)}>
+                    {p.name}
+                  </button>
+                </td>
                 <td>{p.productCode ?? '—'}</td>
                 <td>{p.supplier.name}</td>
                 <td>{p.productType.name}</td>
+                <td className="num">{p.onHand}</td>
+                <td className="num">{formatMoney(p.suggestedPrice)}</td>
                 <td className="actions">
                   <button className="link" onClick={() => setEditing(p)}>
                     Edit
