@@ -3,6 +3,7 @@ import { AccountEntity } from '../accounts/account.entity.js';
 import { SessionEntity } from '../auth/session.entity.js';
 import { ProductTypeEntity } from '../catalog/product-type.entity.js';
 import { SupplierEntity } from '../catalog/supplier.entity.js';
+import { CustomerEntity } from '../inventory/customers/customer.entity.js';
 import { ProductEntity } from '../inventory/products/product.entity.js';
 import { PurchaseEntity } from '../inventory/purchases/purchase.entity.js';
 import { StockExitEntity } from '../inventory/stock-exits/stock-exit.entity.js';
@@ -12,9 +13,10 @@ import { ProductTypes1765670000000 } from './migrations/1765670000000-product-ty
 import { Products1765680000000 } from './migrations/1765680000000-products.js';
 import { Purchases1765690000000 } from './migrations/1765690000000-purchases.js';
 import { StockExits1765700000000 } from './migrations/1765700000000-stock-exits.js';
+import { Customers1765710000000 } from './migrations/1765710000000-customers.js';
 
-export const entities = [AccountEntity, SessionEntity, SupplierEntity, ProductTypeEntity, ProductEntity, PurchaseEntity, StockExitEntity];
-export const migrations = [Initial1765650000000, Suppliers1765660000000, ProductTypes1765670000000, Products1765680000000, Purchases1765690000000, StockExits1765700000000];
+export const entities = [AccountEntity, SessionEntity, SupplierEntity, ProductTypeEntity, ProductEntity, PurchaseEntity, StockExitEntity, CustomerEntity];
+export const migrations = [Initial1765650000000, Suppliers1765660000000, ProductTypes1765670000000, Products1765680000000, Purchases1765690000000, StockExits1765700000000, Customers1765710000000];
 
 export function dataSourceOptions(url: string): DataSourceOptions {
   return {

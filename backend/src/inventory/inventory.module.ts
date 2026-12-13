@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CustomersModule } from './customers/customers.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { PurchasesModule } from './purchases/purchases.module.js';
 import { StockExitsModule } from './stock-exits/stock-exits.module.js';
@@ -9,7 +10,7 @@ import { StockExitsModule } from './stock-exits/stock-exits.module.js';
  * `core/`, which the modules use and which uses none of them.
  */
 @Module({
-  imports: [ProductsModule, PurchasesModule, StockExitsModule],
-  exports: [ProductsModule, PurchasesModule, StockExitsModule],
+  imports: [ProductsModule, PurchasesModule, StockExitsModule, CustomersModule],
+  exports: [ProductsModule, PurchasesModule, StockExitsModule, CustomersModule],
 })
 export class InventoryModule {}

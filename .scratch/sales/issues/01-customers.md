@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A Reseller can create a Customer with a name, and optionally a phone and notes; two Customers may share a name.
-- [ ] A Reseller can edit, Disable and Enable a Customer; Disabled Customers are hidden from the list unless asked for.
-- [ ] A Customer can be deleted; once Sales exist, deleting one with Sales is refused with a message suggesting Disable.
-- [ ] Another Reseller's Customers behave as not found.
-- [ ] An Admin acting for a Reseller can do all of this, and the Customers belong to that Reseller.
-- [ ] Service tests at the existing seam, plus an HTTP smoke test.
+- [x] A Reseller can create a Customer with a name, and optionally a phone and notes; two Customers may share a name.
+- [x] A Reseller can edit, Disable and Enable a Customer; Disabled Customers are hidden from the list unless asked for.
+- [x] A Customer can be deleted; once Sales exist, deleting one with Sales is refused with a message suggesting Disable.
+- [x] Another Reseller's Customers behave as not found.
+- [x] An Admin acting for a Reseller can do all of this, and the Customers belong to that Reseller.
+- [x] Service tests at the existing seam, plus an HTTP smoke test.
