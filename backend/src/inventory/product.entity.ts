@@ -53,6 +53,8 @@ export interface Product {
   disabled: boolean;
   /** Units held across all its Purchases. */
   onHand: number;
+  /** What the units still held cost: On Hand × Unit Cost over its Purchases. */
+  heldCost: Money;
   /** From its latest Purchase; null before the first. */
   suggestedPrice: Money | null;
 }
@@ -67,6 +69,7 @@ export function toProduct(row: ProductEntity, stock: ProductStock | undefined): 
     productType: { id: row.productType.id, name: row.productType.name },
     disabled: row.disabledAt !== null,
     onHand: stock?.onHand ?? 0,
+    heldCost: stock?.heldCost ?? '0.00',
     suggestedPrice: stock?.suggestedPrice ?? null,
   };
 }

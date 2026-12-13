@@ -53,6 +53,7 @@ describe('Products', () => {
         productType: { id: perfume.id, name: 'Perfume' },
         disabled: false,
         onHand: 0,
+        heldCost: '0.00',
         suggestedPrice: null,
       });
     });

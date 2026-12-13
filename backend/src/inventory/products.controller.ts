@@ -3,7 +3,7 @@ import { CurrentUser } from '@nestjs/authentication';
 import { z } from 'zod';
 import type { Account } from '../accounts/account.entity.js';
 import type { Product } from './product.entity.js';
-import { ProductsService } from './products.service.js';
+import { ProductsService, type StockOverview } from './products.service.js';
 
 const Name = z.string().trim().min(1).max(200);
 const ProductCode = z.string().trim().max(100).nullable().optional();
@@ -22,11 +22,22 @@ const UpdateBody = z.strictObject({
   productTypeId: z.uuid().optional(),
 });
 
-const ListQuery = z.object({ includeDisabled: z.stringbool().optional() });
+const ListQuery = z.object({
+  includeDisabled: z.stringbool().optional(),
+  search: z.string().max(200).optional(),
+  supplierId: z.uuid().optional(),
+  productTypeId: z.uuid().optional(),
+});
 
 @Controller('products')
 export class ProductsController {
   constructor(private readonly products: ProductsService) {}
+
+  /** Registered before `:id`, so "overview" isn't read as an id. */
+  @Get('overview')
+  overview(@CurrentUser() actor: Account, @Query({ schema: ListQuery }) query: z.infer<typeof ListQuery>): Promise<StockOverview> {
+    return this.products.stockOverview(actor, query);
+  }
 
   @Get()
   list(@CurrentUser() actor: Account, @Query({ schema: ListQuery }) query: z.infer<typeof ListQuery>): Promise<Product[]> {

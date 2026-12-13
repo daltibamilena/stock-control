@@ -1,13 +1,14 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, IsNull, type EntityManager } from 'typeorm';
+import { Brackets, DataSource, type EntityManager } from 'typeorm';
+import type { Money } from './money.js';
 import { FOREIGN_KEY_VIOLATION, isPostgresError } from '../database/postgres-errors.js';
 import type { Account } from '../accounts/account.entity.js';
 import { ProductTypeEntity } from '../catalog/product-type.entity.js';
 import { SupplierEntity } from '../catalog/supplier.entity.js';
 import { inventoryOwner } from './owner.js';
 import { ProductEntity, toProduct, type Product } from './product.entity.js';
-import { productStock } from './stock.js';
+import { productStock, stockTotals } from './stock.js';
 
 export interface NewProduct {
   name: string;
@@ -24,6 +25,18 @@ export interface ProductChanges {
 }
 
 const RELATIONS = { supplier: true, productType: true } as const;
+
+export interface ProductFilter {
+  search?: string;
+  supplierId?: string;
+  productTypeId?: string;
+  includeDisabled?: boolean;
+}
+
+export interface StockOverview {
+  products: Product[];
+  totals: { onHand: number; heldCost: Money };
+}
 
 @Injectable()
 export class ProductsService {
@@ -50,16 +63,42 @@ export class ProductsService {
     });
   }
 
-  /** The owner's Products, by name. Disabled ones only when asked for. */
-  async listProducts(actor: Account, { includeDisabled = false } = {}): Promise<Product[]> {
+  /**
+   * The owner's Products, by name, narrowed by the filter. Disabled ones only
+   * when asked for. `search` matches the name or Product Code, ignoring case.
+   */
+  async listProducts(actor: Account, filter: ProductFilter = {}): Promise<Product[]> {
     const resellerId = inventoryOwner(actor);
-    const rows = await this.db.getRepository(ProductEntity).find({
-      where: includeDisabled ? { resellerId } : { resellerId, disabledAt: IsNull() },
-      relations: RELATIONS,
-      order: { name: 'ASC', createdAt: 'ASC' },
-    });
+    const query = this.db
+      .getRepository(ProductEntity)
+      .createQueryBuilder('product')
+      .leftJoinAndSelect('product.supplier', 'supplier')
+      .leftJoinAndSelect('product.productType', 'productType')
+      .where('product.resellerId = :resellerId', { resellerId })
+      .orderBy('product.name', 'ASC')
+      .addOrderBy('product.createdAt', 'ASC');
+    if (!filter.includeDisabled) query.andWhere('product.disabledAt IS NULL');
+    if (filter.supplierId) query.andWhere('product.supplierId = :supplierId', { supplierId: filter.supplierId });
+    if (filter.productTypeId) query.andWhere('product.productTypeId = :productTypeId', { productTypeId: filter.productTypeId });
+    const search = filter.search?.trim();
+    if (search) {
+      const pattern = `%${search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      query.andWhere(
+        new Brackets((q) =>
+          q.where('product.name ILIKE :pattern', { pattern }).orWhere('product.productCode ILIKE :pattern', { pattern }),
+        ),
+      );
+    }
+    const rows = await query.getMany();
     const stock = await productStock(this.db.manager, rows.map((r) => r.id));
     return rows.map((r) => toProduct(r, stock.get(r.id)));
+  }
+
+  /** The filtered Products plus their totals: On Hand and what the units held cost. */
+  async stockOverview(actor: Account, filter: ProductFilter = {}): Promise<StockOverview> {
+    const products = await this.listProducts(actor, filter);
+    const totals = await stockTotals(this.db.manager, products.map((p) => p.id));
+    return { products, totals };
   }
 
   async getProduct(actor: Account, id: string): Promise<Product> {

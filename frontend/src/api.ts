@@ -77,6 +77,8 @@ export interface Product {
   productType: { id: string; name: string }
   disabled: boolean
   onHand: number
+  /** What the units still held cost: On Hand × Unit Cost over its Purchases. */
+  heldCost: string
   /** From the latest Purchase; null before the first. */
   suggestedPrice: Money | null
 }
@@ -156,6 +158,11 @@ export const api = {
 
   listProducts: (includeDisabled = false) =>
     request<Product[]>('GET', includeDisabled ? '/products?includeDisabled=true' : '/products'),
+  /** The filtered Products plus their totals. */
+  stockOverview: (filter: ProductFilter) => {
+    const params = new URLSearchParams(Object.entries(filter).filter(([, v]) => v !== undefined && v !== '' && v !== false).map(([k, v]) => [k, String(v)]))
+    return request<StockOverview>('GET', `/products/overview?${params}`)
+  },
   disableProduct: (id: string) => request<Product>('POST', `/products/${id}/disable`),
   enableProduct: (id: string) => request<Product>('POST', `/products/${id}/enable`),
   deleteProduct: (id: string) => request<void>('DELETE', `/products/${id}`),
@@ -181,4 +188,16 @@ export const api = {
   updateStockExit: (id: string, changes: Partial<Omit<NewStockExit, 'purchaseId'>>) =>
     request<StockExit>('PATCH', `/stock-exits/${id}`, changes),
   deleteStockExit: (id: string) => request<void>('DELETE', `/stock-exits/${id}`),
+}
+
+export interface ProductFilter {
+  search?: string
+  supplierId?: string
+  productTypeId?: string
+  includeDisabled?: boolean
+}
+
+export interface StockOverview {
+  products: Product[]
+  totals: { onHand: number; heldCost: string }
 }

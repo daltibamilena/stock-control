@@ -9,6 +9,17 @@ import type { Money } from './money.js';
  */
 const PURCHASE_ON_HAND_SQL = `p.quantity - COALESCE((SELECT SUM(e.quantity) FROM stock_exits e WHERE e.purchase_id = p.id), 0)`;
 
+/** Total On Hand and held cost over the given Products, summed in the database (no float money). */
+export async function stockTotals(em: EntityManager, productIds: string[]): Promise<{ onHand: number; heldCost: Money }> {
+  const [row]: { on_hand: number; held_cost: string }[] = await em.query(
+    `SELECT COALESCE(SUM(${PURCHASE_ON_HAND_SQL}), 0)::int AS on_hand,
+            COALESCE(SUM((${PURCHASE_ON_HAND_SQL}) * p.unit_cost), 0)::numeric(14,2)::text AS held_cost
+       FROM purchases p WHERE p.product_id = ANY($1)`,
+    [productIds],
+  );
+  return { onHand: row.on_hand, heldCost: row.held_cost };
+}
+
 /** On Hand of each given Purchase, by id. */
 export async function purchaseOnHand(em: EntityManager, purchaseIds: string[]): Promise<Map<string, number>> {
   if (purchaseIds.length === 0) return new Map();
@@ -21,6 +32,8 @@ export async function purchaseOnHand(em: EntityManager, purchaseIds: string[]): 
 
 export interface ProductStock {
   onHand: number;
+  /** Sum over Purchases of On Hand × Unit Cost: what the units still held cost. */
+  heldCost: Money;
   /** From the Purchase with the latest date (latest recorded on ties); null with no Purchases. */
   suggestedPrice: Money | null;
 }
@@ -28,9 +41,10 @@ export interface ProductStock {
 /** On Hand and current Suggested Price of each given Product, by id. Products with no Purchases are absent. */
 export async function productStock(em: EntityManager, productIds: string[]): Promise<Map<string, ProductStock>> {
   if (productIds.length === 0) return new Map();
-  const rows: { product_id: string; on_hand: number; suggested_price: string }[] = await em.query(
-    `SELECT totals.product_id, totals.on_hand, latest.suggested_price
-       FROM (SELECT p.product_id, SUM(${PURCHASE_ON_HAND_SQL})::int AS on_hand
+  const rows: { product_id: string; on_hand: number; held_cost: string; suggested_price: string }[] = await em.query(
+    `SELECT totals.product_id, totals.on_hand, totals.held_cost, latest.suggested_price
+       FROM (SELECT p.product_id, SUM(${PURCHASE_ON_HAND_SQL})::int AS on_hand,
+                    SUM((${PURCHASE_ON_HAND_SQL}) * p.unit_cost)::numeric(14,2)::text AS held_cost
                FROM purchases p WHERE p.product_id = ANY($1) GROUP BY p.product_id) totals
        JOIN (SELECT DISTINCT ON (product_id) product_id, suggested_price
                FROM purchases WHERE product_id = ANY($1)
@@ -38,7 +52,7 @@ export async function productStock(em: EntityManager, productIds: string[]): Pro
          ON latest.product_id = totals.product_id`,
     [productIds],
   );
-  return new Map(rows.map((r) => [r.product_id, { onHand: r.on_hand, suggestedPrice: r.suggested_price }]));
+  return new Map(rows.map((r) => [r.product_id, { onHand: r.on_hand, heldCost: r.held_cost, suggestedPrice: r.suggested_price }]));
 }
 
 /**

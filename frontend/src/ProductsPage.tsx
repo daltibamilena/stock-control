@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, errorMessage, type CatalogItem, type Product } from './api'
+import { api, errorMessage, type CatalogItem, type Product, type ProductFilter, type StockOverview } from './api'
 import { formatMoney } from './format'
 import { ProductDetail } from './ProductDetail'
 
@@ -15,9 +15,19 @@ export function ProductsPage() {
   const [editing, setEditing] = useState<Product | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
-  const [showDisabled, setShowDisabled] = useState(false)
+  const [filter, setFilter] = useState<ProductFilter>({})
+  const [totals, setTotals] = useState<StockOverview['totals'] | null>(null)
+  const showDisabled = filter.includeDisabled ?? false
+  const filtering = Boolean(filter.search?.trim() || filter.supplierId || filter.productTypeId)
 
-  const reload = () => api.listProducts(showDisabled).then(setProducts, (err) => setError(errorMessage(err)))
+  const reload = () =>
+    api.stockOverview(filter).then(
+      (overview) => {
+        setProducts(overview.products)
+        setTotals(overview.totals)
+      },
+      (err) => setError(errorMessage(err)),
+    )
 
   async function act(action: () => Promise<unknown>) {
     setError(null)
@@ -30,7 +40,7 @@ export function ProductsPage() {
   }
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the toggle changes
-  useEffect(() => void reload(), [showDisabled])
+  useEffect(() => void reload(), [filter])
   useEffect(() => {
     // Resellers get only the entries they can pick (not Disabled).
     Promise.all([api.suppliers.list(), api.productTypes.list()]).then(
@@ -56,10 +66,45 @@ export function ProductsPage() {
       <h2>Products</h2>
       {lists && <CreateProductForm lists={lists} onCreated={reload} />}
       {error && <p className="error" role="alert">{error}</p>}
-      <label className="inline">
-        <input type="checkbox" checked={showDisabled} onChange={(e) => setShowDisabled(e.target.checked)} /> Show Disabled
-      </label>
-      {products && products.length === 0 && <p className="empty">{showDisabled ? "No Products yet." : "No active Products. Tick Show Disabled to see the rest."}</p>}
+      <div className="row filters">
+        <label>
+          Search
+          <input
+            type="search"
+            placeholder="Name or Product Code"
+            value={filter.search ?? ''}
+            onChange={(e) => setFilter({ ...filter, search: e.target.value })}
+          />
+        </label>
+        <label>
+          Supplier
+          <select value={filter.supplierId ?? ''} onChange={(e) => setFilter({ ...filter, supplierId: e.target.value || undefined })}>
+            <option value="">All</option>
+            {lists?.suppliers.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Product Type
+          <select value={filter.productTypeId ?? ''} onChange={(e) => setFilter({ ...filter, productTypeId: e.target.value || undefined })}>
+            <option value="">All</option>
+            {lists?.productTypes.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="inline">
+          <input type="checkbox" checked={showDisabled} onChange={(e) => setFilter({ ...filter, includeDisabled: e.target.checked })} /> Show Disabled
+        </label>
+      </div>
+      {products && products.length === 0 && <p className="empty">
+          {filtering ? 'No Products match.' : showDisabled ? 'No Products yet.' : 'No active Products. Tick Show Disabled to see the rest.'}
+        </p>}
       {products && products.length > 0 && (
         <table>
           <thead>
@@ -69,6 +114,7 @@ export function ProductsPage() {
               <th>Supplier</th>
               <th>Product Type</th>
               <th className="num">On Hand</th>
+              <th className="num">Held Cost</th>
               <th className="num">Suggested Price</th>
               <th aria-label="Actions" />
             </tr>
@@ -85,6 +131,7 @@ export function ProductsPage() {
                 <td>{p.supplier.name}</td>
                 <td>{p.productType.name}</td>
                 <td className="num">{p.onHand}</td>
+                <td className="num">{formatMoney(p.heldCost)}</td>
                 <td className="num">{formatMoney(p.suggestedPrice)}</td>
                 <td className="actions">
                   <button className="link" onClick={() => setEditing(p)}>
@@ -111,6 +158,16 @@ export function ProductsPage() {
               </tr>
             ))}
           </tbody>
+          {totals && (
+            <tfoot>
+              <tr>
+                <td colSpan={4}>Total{filtering ? ' (filtered)' : ''}</td>
+                <td className="num">{totals.onHand}</td>
+                <td className="num">{formatMoney(totals.heldCost)}</td>
+                <td colSpan={2} />
+              </tr>
+            </tfoot>
+          )}
         </table>
       )}
       {editing && lists && (
