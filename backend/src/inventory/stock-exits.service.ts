@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { Account } from '../accounts/account.entity.js';
@@ -12,6 +12,13 @@ export interface NewStockExit {
   /** `YYYY-MM-DD`. */
   exitedOn: string;
   reason: ExitReason;
+}
+
+/** One outgoing quantity spread over several Purchases: one Stock Exit per part. */
+export interface SplitStockExit {
+  exitedOn: string;
+  reason: ExitReason;
+  parts: { purchaseId: string; quantity: number }[];
 }
 
 /** What can change on a Stock Exit. The Purchase it came from can't. */
@@ -35,14 +42,33 @@ export class StockExitsService {
    * concurrent exits from it are checked one after another and can't overdraw it.
    */
   async recordStockExit(actor: Account, input: NewStockExit): Promise<StockExit> {
+    const { purchaseId, quantity, exitedOn, reason } = input;
+    const [exit] = await this.recordSplitStockExit(actor, { exitedOn, reason, parts: [{ purchaseId, quantity }] });
+    return exit;
+  }
+
+  /**
+   * Records one Stock Exit per part, all or none: if any part doesn't fit its
+   * Purchase's On Hand (or isn't the owner's), nothing is recorded. Each part
+   * follows the same rules as a single Stock Exit.
+   */
+  async recordSplitStockExit(actor: Account, input: SplitStockExit): Promise<StockExit[]> {
     const resellerId = inventoryOwner(actor);
+    const purchaseIds = input.parts.map((p) => p.purchaseId);
+    if (new Set(purchaseIds).size !== purchaseIds.length) {
+      throw new BadRequestException('Each Purchase can appear only once');
+    }
     return this.db.transaction(async (tx) => {
-      await lockOwnedPurchase(tx, resellerId, input.purchaseId);
-      await requireOnHand(tx, input.purchaseId, input.quantity);
+      // Lock in one fixed order, so two splits over the same Purchases can't deadlock.
+      for (const purchaseId of [...purchaseIds].sort()) await lockOwnedPurchase(tx, resellerId, purchaseId);
+      for (const part of input.parts) await requireOnHand(tx, part.purchaseId, part.quantity);
       const repo = tx.getRepository(StockExitEntity);
-      const { id } = await repo.save(repo.create(input));
-      const [exit] = await this.load(tx, { resellerId, ids: [id] });
-      return exit;
+      const saved = await repo.save(
+        input.parts.map((part) => repo.create({ ...part, exitedOn: input.exitedOn, reason: input.reason })),
+      );
+      const byId = new Map((await this.load(tx, { resellerId, ids: saved.map((e) => e.id) })).map((e) => [e.id, e]));
+      // In the order the parts were given.
+      return saved.map((e) => byId.get(e.id)!);
     });
   }
 

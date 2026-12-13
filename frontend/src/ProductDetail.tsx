@@ -186,20 +186,30 @@ function RecordPurchaseForm({ productId, onRecorded }: { productId: string; onRe
   )
 }
 
-/** Takes stock out of one Purchase the Reseller picks: only Purchases with units On Hand are offered. */
+/**
+ * Takes stock out of the Purchases the Reseller picks (ADR 0001). Usually one,
+ * but a quantity per Purchase lets one outgoing amount span several; the
+ * parts are recorded together, all or none. Only Purchases with units On
+ * Hand are offered.
+ */
 function RecordStockExitForm({ purchases, onRecorded }: { purchases: Purchase[]; onRecorded: () => void }) {
   const available = purchases.filter((p) => p.onHand > 0)
-  const empty = { purchaseId: '', quantity: '', exitedOn: today(), reason: 'sold' as ExitReason }
-  const [form, setForm] = useState(empty)
+  const [quantities, setQuantities] = useState<Record<string, string>>({})
+  const [exitedOn, setExitedOn] = useState(today())
+  const [reason, setReason] = useState<ExitReason>('sold')
   const [error, setError] = useState<string | null>(null)
-  const chosen = available.find((p) => p.id === form.purchaseId)
+
+  const parts = available
+    .map((p) => ({ purchaseId: p.id, quantity: Number(quantities[p.id] || 0) }))
+    .filter((part) => part.quantity > 0)
+  const total = parts.reduce((sum, part) => sum + part.quantity, 0)
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     setError(null)
     try {
-      await api.recordStockExit({ ...form, quantity: Number(form.quantity) })
-      setForm(empty)
+      await api.recordSplitStockExit({ exitedOn, reason, parts })
+      setQuantities({})
       onRecorded()
     } catch (err) {
       setError(errorMessage(err))
@@ -210,39 +220,53 @@ function RecordStockExitForm({ purchases, onRecorded }: { purchases: Purchase[];
   return (
     <form className="panel" onSubmit={onSubmit}>
       <h3>Record a Stock Exit</h3>
+      <p className="hint">Enter how many units leave from each Purchase. Use more than one when a single Purchase isn’t enough.</p>
+      <table className="compact">
+        <thead>
+          <tr>
+            <th>Purchase</th>
+            <th className="num">Unit Cost</th>
+            <th className="num">On Hand</th>
+            <th className="num">Taking</th>
+          </tr>
+        </thead>
+        <tbody>
+          {available.map((p) => (
+            <tr key={p.id}>
+              <td>{formatDate(p.purchasedOn)}</td>
+              <td className="num">{formatMoney(p.unitCost)}</td>
+              <td className="num">{p.onHand}</td>
+              <td className="num">
+                <input
+                  aria-label={`Units from the Purchase of ${formatDate(p.purchasedOn)}`}
+                  type="number"
+                  min={0}
+                  max={p.onHand}
+                  step={1}
+                  value={quantities[p.id] ?? ''}
+                  onChange={(e) => setQuantities({ ...quantities, [p.id]: e.target.value })}
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colSpan={3}>Total leaving</td>
+            <td className="num">
+              <strong>{total}</strong>
+            </td>
+          </tr>
+        </tfoot>
+      </table>
       <div className="row">
-        <label className="wide">
-          From Purchase
-          <select required value={form.purchaseId} onChange={(e) => setForm({ ...form, purchaseId: e.target.value })}>
-            <option value="" disabled>
-              Choose…
-            </option>
-            {available.map((p) => (
-              <option key={p.id} value={p.id}>
-                {formatDate(p.purchasedOn)} · {formatMoney(p.unitCost)} each · {p.onHand} On Hand
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Quantity
-          <input
-            type="number"
-            min={1}
-            max={chosen?.onHand}
-            step={1}
-            required
-            value={form.quantity}
-            onChange={(e) => setForm({ ...form, quantity: e.target.value })}
-          />
-        </label>
         <label>
           Date
-          <input type="date" required value={form.exitedOn} onChange={(e) => setForm({ ...form, exitedOn: e.target.value })} />
+          <input type="date" required value={exitedOn} onChange={(e) => setExitedOn(e.target.value)} />
         </label>
         <label>
           Exit Reason
-          <select value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value as ExitReason })}>
+          <select value={reason} onChange={(e) => setReason(e.target.value as ExitReason)}>
             {Object.entries(EXIT_REASONS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -250,7 +274,9 @@ function RecordStockExitForm({ purchases, onRecorded }: { purchases: Purchase[];
             ))}
           </select>
         </label>
-        <button type="submit">Record</button>
+        <button type="submit" disabled={total === 0}>
+          Record {total > 0 ? total : ''}
+        </button>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
     </form>

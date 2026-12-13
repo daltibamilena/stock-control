@@ -4,8 +4,8 @@
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The screen lets the Reseller give a quantity for each chosen Purchase and shows the running total.
-- [ ] All the Stock Exits are saved in one request and one transaction. If any single exit fails, nothing is saved.
-- [ ] Each part follows the rules from ticket 07.
+- [x] The screen lets the Reseller give a quantity for each chosen Purchase and shows the running total.
+- [x] All the Stock Exits are saved in one request and one transaction. If any single exit fails, nothing is saved.
+- [x] Each part follows the rules from ticket 07.

@@ -12,6 +12,15 @@ const StockExitBody = z.object({
   reason: z.enum(EXIT_REASONS),
 });
 
+const SplitStockExitBody = z.object({
+  exitedOn: z.iso.date(),
+  reason: z.enum(EXIT_REASONS),
+  parts: z
+    .array(z.object({ purchaseId: z.uuid(), quantity: z.int().positive().max(1_000_000) }))
+    .min(1)
+    .max(100),
+});
+
 const StockExitChangesBody = StockExitBody.omit({ purchaseId: true }).partial().strict();
 
 const ListQuery = z.object({
@@ -28,6 +37,15 @@ export class StockExitsController {
   @Get()
   list(@CurrentUser() actor: Account, @Query({ schema: ListQuery }) query: z.infer<typeof ListQuery>): Promise<StockExit[]> {
     return this.exits.listStockExits(actor, query);
+  }
+
+  /** One outgoing quantity split across Purchases; all parts are recorded or none. */
+  @Post('split')
+  recordSplit(
+    @CurrentUser() actor: Account,
+    @Body({ schema: SplitStockExitBody }) body: z.infer<typeof SplitStockExitBody>,
+  ): Promise<StockExit[]> {
+    return this.exits.recordSplitStockExit(actor, body);
   }
 
   @Patch(':id')

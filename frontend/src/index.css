@@ -66,3 +66,7 @@ button.link.back { margin: 0; justify-self: start; }
 .stats strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
 .stack > h3 { margin: 0.5rem 0 0; }
 .row label.wide { flex: 2 1 18rem; }
+.hint { margin: 0; color: #57606a; font-size: 0.9rem; }
+table.compact th, table.compact td { padding: 0.4rem 0.75rem; }
+table.compact input { width: 6rem; text-align: right; padding: 0.3rem 0.4rem; }
+tfoot td { background: #f6f7f9; font-weight: 600; }
