@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { errorMessage, type CatalogApi, type CatalogItem } from './api'
+import type { CatalogApi, CatalogItem } from './api'
+import { errorMessage } from '../shared/http'
 
 /** The screen for one shared list (Suppliers, Product Types). `noun` is singular, e.g. "Supplier". */
 export function CatalogListPage({ title, noun, source }: { title: string; noun: string; source: CatalogApi }) {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage, type Purchase } from './api'
-import { PurchasesTable } from './ProductDetail'
+import { PurchasesTable } from './PurchasesTable'
+import { type Purchase, purchasesApi } from './api'
+import { errorMessage } from '../../shared/http'
 
 /** All of a Reseller's Purchases, newest first. */
 export function PurchasesPage() {
@@ -8,7 +9,7 @@ export function PurchasesPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    api.listPurchases().then(setPurchases, (err) => setError(errorMessage(err)))
+    purchasesApi.list().then(setPurchases, (err) => setError(errorMessage(err)))
   }, [])
 
   return (

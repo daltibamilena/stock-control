@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, errorMessage, EXIT_REASONS, type ExitReason, type Product, type StockExit, type StockExitFilter } from './api'
-import { formatDate, formatMoney } from './format'
+import { type Product, productsApi } from '../products/api'
+import { EXIT_REASONS, type ExitReason, type StockExit, type StockExitFilter, stockExitsApi } from './api'
+import { formatDate, formatMoney } from '../../shared/format'
+import { errorMessage } from '../../shared/http'
 
 /** All of a Reseller's Stock Exits, newest first, filterable. */
 export function StockExitsPage() {
@@ -10,13 +12,13 @@ export function StockExitsPage() {
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<StockExit | null>(null)
 
-  const reload = () => api.listStockExits(filter).then(setExits, (err) => setError(errorMessage(err)))
+  const reload = () => stockExitsApi.list(filter).then(setExits, (err) => setError(errorMessage(err)))
 
   async function onDelete(exit: StockExit) {
     if (!confirm(`Delete this Stock Exit of ${exit.quantity}? The units go back On Hand.`)) return
     setError(null)
     try {
-      await api.deleteStockExit(exit.id)
+      await stockExitsApi.delete(exit.id)
       await reload()
     } catch (err) {
       setError(errorMessage(err))
@@ -24,7 +26,7 @@ export function StockExitsPage() {
   }
 
   useEffect(() => {
-    api.listProducts().then(setProducts, (err) => setError(errorMessage(err)))
+    productsApi.list().then(setProducts, (err) => setError(errorMessage(err)))
   }, [])
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the filter changes
   useEffect(() => void reload(), [filter])
@@ -127,7 +129,7 @@ function EditStockExitForm({ exit, onDone, onCancel }: { exit: StockExit; onDone
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     try {
-      await api.updateStockExit(exit.id, { ...form, quantity: Number(form.quantity) })
+      await stockExitsApi.update(exit.id, { ...form, quantity: Number(form.quantity) })
       onDone()
     } catch (err) {
       setError(errorMessage(err))

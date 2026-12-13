@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { ApiError } from './api'
 import { useAuth } from './use-auth'
+import { ApiError } from '../shared/http'
 
 export function LoginPage() {
   const { login } = useAuth()

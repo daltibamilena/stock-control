@@ -1,18 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, errorMessage, type Account, type AccountChanges, type Role } from './api'
+import { type Account, type AccountChanges, accountsApi, type Role } from './api'
+import { errorMessage } from '../shared/http'
 
 export function AccountsPage({ me }: { me: Account }) {
   const [accounts, setAccounts] = useState<Account[] | null>(null)
   const [editing, setEditing] = useState<Account | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const reload = () => api.listAccounts().then(setAccounts, (err) => setError(errorMessage(err)))
+  const reload = () => accountsApi.list().then(setAccounts, (err) => setError(errorMessage(err)))
   useEffect(() => void reload(), [])
 
   async function toggleDisabled(account: Account) {
     setError(null)
     try {
-      await (account.disabled ? api.enableReseller(account.id) : api.disableReseller(account.id))
+      await (account.disabled ? accountsApi.enableReseller(account.id) : accountsApi.disableReseller(account.id))
       await reload()
     } catch (err) {
       setError(errorMessage(err))
@@ -84,7 +85,7 @@ function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
     setBusy(true)
     setError(null)
     try {
-      await api.createAccount(form)
+      await accountsApi.create(form)
       setForm({ name: '', email: '', password: '', role: 'reseller' })
       onCreated()
     } catch (err) {
@@ -144,7 +145,7 @@ function EditAccountForm({ account, onDone, onCancel }: { account: Account; onDo
     const changes: AccountChanges = { name, email }
     if (password) changes.password = password
     try {
-      await api.updateAccount(account.id, changes)
+      await accountsApi.update(account.id, changes)
       onDone()
     } catch (err) {
       setError(errorMessage(err))

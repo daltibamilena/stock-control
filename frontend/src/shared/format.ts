@@ -1,4 +1,4 @@
-import type { Money } from './api'
+import type { Money } from './http'
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 

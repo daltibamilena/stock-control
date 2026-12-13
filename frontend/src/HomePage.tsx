@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { AccountsPage } from './AccountsPage'
-import { api, errorMessage, setActingFor, type Account } from './api'
-import { CatalogListPage } from './CatalogListPage'
-import { ProductsPage } from './ProductsPage'
-import { PurchasesPage } from './PurchasesPage'
-import { StockExitsPage } from './StockExitsPage'
-import { useAuth } from './use-auth'
+import { AccountsPage } from './accounts/AccountsPage'
+import { type Account, accountsApi } from './accounts/api'
+import { useAuth } from './auth/use-auth'
+import { CatalogListPage } from './catalog/CatalogListPage'
+import { productTypesApi, suppliersApi } from './catalog/api'
+import { ProductsPage } from './inventory/products/ProductsPage'
+import { PurchasesPage } from './inventory/purchases/PurchasesPage'
+import { StockExitsPage } from './inventory/stock-exits/StockExitsPage'
+import { errorMessage, setActingFor } from './shared/http'
 
 const INVENTORY_PAGES = ['Products', 'Purchases', 'Stock Exits'] as const
 /** Admins also reach every Reseller's inventory, acting for one they choose. */
@@ -31,7 +33,7 @@ export function HomePage({ account }: { account: Account }) {
 
   useEffect(() => {
     if (!isAdmin || !isInventory(page)) return
-    api.listAccounts().then(
+    accountsApi.list().then(
       (accounts) => setResellers(accounts.filter((a) => a.role === 'reseller')),
       (err) => setError(errorMessage(err)),
     )
@@ -85,9 +87,9 @@ export function HomePage({ account }: { account: Account }) {
         {showInventory && page === 'Purchases' && <PurchasesPage key={resellerId} />}
         {showInventory && page === 'Stock Exits' && <StockExitsPage key={resellerId} />}
         {page === 'Accounts' && <AccountsPage me={account} />}
-        {page === 'Suppliers' && <CatalogListPage title="Suppliers" noun="Supplier" source={api.suppliers} />}
+        {page === 'Suppliers' && <CatalogListPage title="Suppliers" noun="Supplier" source={suppliersApi} />}
         {page === 'Product Types' && (
-          <CatalogListPage title="Product Types" noun="Product Type" source={api.productTypes} />
+          <CatalogListPage title="Product Types" noun="Product Type" source={productTypesApi} />
         )}
       </main>
     </>

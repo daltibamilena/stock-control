@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, errorMessage, type CatalogItem, type Product, type ProductFilter, type StockOverview } from './api'
-import { formatMoney } from './format'
+import { type CatalogItem, productTypesApi, suppliersApi } from '../../catalog/api'
 import { ProductDetail } from './ProductDetail'
+import { type Product, type ProductFilter, productsApi, type StockOverview } from './api'
+import { formatMoney } from '../../shared/format'
+import { errorMessage } from '../../shared/http'
 
 interface Lists {
   suppliers: CatalogItem[]
@@ -21,7 +23,7 @@ export function ProductsPage() {
   const filtering = Boolean(filter.search?.trim() || filter.supplierId || filter.productTypeId)
 
   const reload = () =>
-    api.stockOverview(filter).then(
+    productsApi.overview(filter).then(
       (overview) => {
         setProducts(overview.products)
         setTotals(overview.totals)
@@ -42,7 +44,7 @@ export function ProductsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the toggle changes
   useEffect(() => void reload(), [filter])
   useEffect(() => {
-    Promise.all([api.suppliers.list(), api.productTypes.list()]).then(
+    Promise.all([suppliersApi.list(), productTypesApi.list()]).then(
       ([suppliers, productTypes]) => setLists({ suppliers, productTypes }),
       (err) => setError(errorMessage(err)),
     )
@@ -143,18 +145,18 @@ export function ProductsPage() {
                     Edit
                   </button>
                   {p.disabled ? (
-                    <button className="link" onClick={() => void act(() => api.enableProduct(p.id))}>
+                    <button className="link" onClick={() => void act(() => productsApi.enable(p.id))}>
                       Enable
                     </button>
                   ) : (
-                    <button className="link" onClick={() => void act(() => api.disableProduct(p.id))}>
+                    <button className="link" onClick={() => void act(() => productsApi.disable(p.id))}>
                       Disable
                     </button>
                   )}
                   <button
                     className="link danger"
                     onClick={() => {
-                      if (confirm(`Delete ${p.name}? This can't be undone.`)) void act(() => api.deleteProduct(p.id))
+                      if (confirm(`Delete ${p.name}? This can't be undone.`)) void act(() => productsApi.delete(p.id))
                     }}
                   >
                     Delete
@@ -200,7 +202,7 @@ function CreateProductForm({ lists, onCreated }: { lists: Lists; onCreated: () =
     event.preventDefault()
     setError(null)
     try {
-      await api.createProduct({ ...form, productCode: form.productCode || null })
+      await productsApi.create({ ...form, productCode: form.productCode || null })
       setForm(empty)
       onCreated()
     } catch (err) {
@@ -280,7 +282,7 @@ function EditProductForm({
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     try {
-      await api.updateProduct(product.id, { name, productCode: productCode || null, productTypeId })
+      await productsApi.update(product.id, { name, productCode: productCode || null, productTypeId })
       onDone()
     } catch (err) {
       setError(errorMessage(err))
