@@ -41,11 +41,11 @@ One acquisition of a Product: a quantity bought on a date at a Unit Cost, with t
 _Avoid_: Lot, batch, entry, order
 
 **Stock Exit**:
-A record that a quantity left the Reseller's inventory on a date, with an Exit Reason. It always comes from one Purchase chosen by the Reseller, and cannot take more than that Purchase has On Hand.
+A record that a quantity left the Reseller's inventory on a date, with an Exit Reason. It always comes from one Purchase chosen by the Reseller, and cannot take more than that Purchase has On Hand. A Stock Exit made by a Sale belongs to it and changes only through that Sale.
 _Avoid_: Withdrawal, removal, adjustment
 
 **Exit Reason**:
-Why stock left: sold, personal use or gift, damaged or lost, or returned to Supplier.
+Why stock left: sold, personal use or gift, damaged or lost, or returned to Supplier. Sold is set only by a Sale; it can't be picked for a Stock Exit recorded on its own.
 _Avoid_: Type, cause
 
 **On Hand**:
@@ -60,8 +60,24 @@ _Avoid_: Price, purchase price
 The price per unit at which the Supplier tells the Reseller the Product can be sold, recorded on each Purchase. A Product's current Suggested Price is the one from its latest Purchase.
 _Avoid_: List price, retail price
 
-### Sales (later)
+### Sales
+
+**Sale**:
+A record that the Reseller sold to someone on a date: optionally a Customer, and one or more Sale Lines. A Sale is edited or deleted as a whole. Its stock leaves through Stock Exits it creates, so every stock rule still holds.
+_Avoid_: Order, transaction, receipt
+
+**Sale Line**:
+One Product within a Sale: a quantity at a Sale Price per unit. Its units are taken from Purchases the Reseller chooses, as Stock Exits with the Exit Reason sold; one line may span several Purchases.
+_Avoid_: Item, entry
 
 **Sale Price**:
-The price per unit a Reseller actually charged in a sale. Can differ from the Suggested Price and from one sale to the next.
+The price per unit a Reseller actually charged, set on each Sale Line. Can differ from the Suggested Price and from one Sale to the next. Required, except on old Sales migrated from Stock Exits recorded as sold, which show as "price missing" and are left out of Profit until one is filled in.
 _Avoid_: Selling price, price
+
+**Customer**:
+Someone a Reseller sold to: a name, with optional contact details. Each Reseller keeps their own Customers, private like the rest of their records. A Sale may have no Customer.
+_Avoid_: Client, buyer
+
+**Profit**:
+For each unit sold: its Sale Price minus the Unit Cost of the Purchase it came from. Exact, not averaged, because the Reseller chooses the Purchase. Summed by period, by Product and by Customer.
+_Avoid_: Margin, earnings, gain
