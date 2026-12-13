@@ -4,10 +4,11 @@ import { api, type Account } from './api'
 import { CatalogListPage } from './CatalogListPage'
 import { ProductsPage } from './ProductsPage'
 import { PurchasesPage } from './PurchasesPage'
+import { StockExitsPage } from './StockExitsPage'
 import { useAuth } from './use-auth'
 
 const ADMIN_PAGES = ['Accounts', 'Suppliers', 'Product Types'] as const
-const RESELLER_PAGES = ['Products', 'Purchases'] as const
+const RESELLER_PAGES = ['Products', 'Purchases', 'Stock Exits'] as const
 type Page = (typeof ADMIN_PAGES)[number] | (typeof RESELLER_PAGES)[number]
 
 export function HomePage({ account }: { account: Account }) {
@@ -37,6 +38,7 @@ export function HomePage({ account }: { account: Account }) {
       <main className="page">
         {page === 'Products' && <ProductsPage />}
         {page === 'Purchases' && <PurchasesPage />}
+        {page === 'Stock Exits' && <StockExitsPage />}
         {page === 'Accounts' && <AccountsPage me={account} />}
         {page === 'Suppliers' && <CatalogListPage title="Suppliers" noun="Supplier" source={api.suppliers} />}
         {page === 'Product Types' && (

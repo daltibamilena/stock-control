@@ -95,3 +95,47 @@ describe('Purchases over HTTP', () => {
     await record({ ...valid, ...override }).expect(400);
   });
 });
+
+describe('Stock Exits over HTTP', () => {
+  let app: INestApplication;
+  let purchaseId: string;
+  let cookie: string;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+  });
+  beforeEach(async () => {
+    await resetDatabase(app);
+    const admin = await seedAdmin(app, 'admin@example.com');
+    await seedReseller(app, admin, 'bia@example.com');
+    const { supplier, productType } = await seedCatalog(app, admin);
+    const http = request(app.getHttpServer());
+    const login = await http.post('/api/auth/login').set('Origin', TEST_WEB_ORIGIN).send({ email: 'bia@example.com', password: TEST_PASSWORD });
+    cookie = (login.headers['set-cookie'] as unknown as string[])[0].split(';')[0];
+    const product = await request(app.getHttpServer())
+      .post('/api/products')
+      .set('Origin', TEST_WEB_ORIGIN)
+      .set('Cookie', cookie)
+      .send({ name: 'Essencial', supplierId: supplier.id, productTypeId: productType.id });
+    const purchase = await request(app.getHttpServer())
+      .post(`/api/products/${product.body.id}/purchases`)
+      .set('Origin', TEST_WEB_ORIGIN)
+      .set('Cookie', cookie)
+      .send({ quantity: 3, purchasedOn: '2026-11-01', unitCost: '20.00', suggestedPrice: '39.90' });
+    purchaseId = purchase.body.id;
+  });
+  afterAll(() => app.close());
+
+  const record = (body: object) =>
+    request(app.getHttpServer()).post('/api/stock-exits').set('Origin', TEST_WEB_ORIGIN).set('Cookie', cookie).send(body);
+
+  it('records an exit, refuses overdrawing with 409, and filters the list', async () => {
+    await record({ purchaseId, quantity: 2, exitedOn: '2026-12-01', reason: 'sold' }).expect(201);
+    await record({ purchaseId, quantity: 2, exitedOn: '2026-12-01', reason: 'sold' }).expect(409);
+    await record({ purchaseId, quantity: 1, exitedOn: '2026-12-01', reason: 'stolen' }).expect(400);
+
+    const sold = await request(app.getHttpServer()).get('/api/stock-exits?reason=sold').set('Cookie', cookie).expect(200);
+    expect(sold.body).toHaveLength(1);
+    await request(app.getHttpServer()).get('/api/stock-exits?from=yesterday').set('Cookie', cookie).expect(400);
+  });
+});

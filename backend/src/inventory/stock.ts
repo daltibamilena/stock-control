@@ -3,10 +3,10 @@ import type { Money } from './money.js';
 
 /**
  * On Hand is calculated, never stored. This is the one place that says how:
- * a Purchase's On Hand is its quantity minus what has left it in Stock Exits
- * (ticket 07 adds those); a Product's is the sum over its Purchases.
+ * a Purchase's On Hand is its quantity minus what has left it in Stock Exits;
+ * a Product's is the sum over its Purchases. `p` is the purchases row.
  */
-const PURCHASE_ON_HAND_SQL = `p.quantity`;
+const PURCHASE_ON_HAND_SQL = `p.quantity - COALESCE((SELECT SUM(e.quantity) FROM stock_exits e WHERE e.purchase_id = p.id), 0)`;
 
 /** On Hand of each given Purchase, by id. */
 export async function purchaseOnHand(em: EntityManager, purchaseIds: string[]): Promise<Map<string, number>> {

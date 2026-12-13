@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, errorMessage, type Product, type Purchase } from './api'
+import { api, errorMessage, EXIT_REASONS, type ExitReason, type Product, type Purchase } from './api'
 import { formatDate, formatMoney, today } from './format'
 
 /** One Product: its stock, its Purchases, and recording a new Purchase. */
@@ -45,6 +45,7 @@ export function ProductDetail({ productId, onBack }: { productId: string; onBack
             </div>
           </div>
           <RecordPurchaseForm productId={product.id} onRecorded={reload} />
+          {purchases && <RecordStockExitForm purchases={purchases} onRecorded={reload} />}
           <h3>Purchases</h3>
           {purchases && purchases.length === 0 && <p className="empty">No Purchases yet.</p>}
           {purchases && purchases.length > 0 && <PurchasesTable purchases={purchases} />}
@@ -125,6 +126,77 @@ function RecordPurchaseForm({ productId, onRecorded }: { productId: string; onRe
         <label>
           Suggested Price (R$)
           <input inputMode="decimal" required placeholder="39,90" value={form.suggestedPrice} onChange={(e) => setForm({ ...form, suggestedPrice: e.target.value })} />
+        </label>
+        <button type="submit">Record</button>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+    </form>
+  )
+}
+
+/** Takes stock out of one Purchase the Reseller picks: only Purchases with units On Hand are offered. */
+function RecordStockExitForm({ purchases, onRecorded }: { purchases: Purchase[]; onRecorded: () => void }) {
+  const available = purchases.filter((p) => p.onHand > 0)
+  const empty = { purchaseId: '', quantity: '', exitedOn: today(), reason: 'sold' as ExitReason }
+  const [form, setForm] = useState(empty)
+  const [error, setError] = useState<string | null>(null)
+  const chosen = available.find((p) => p.id === form.purchaseId)
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    setError(null)
+    try {
+      await api.recordStockExit({ ...form, quantity: Number(form.quantity) })
+      setForm(empty)
+      onRecorded()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  if (available.length === 0) return null
+  return (
+    <form className="panel" onSubmit={onSubmit}>
+      <h3>Record a Stock Exit</h3>
+      <div className="row">
+        <label className="wide">
+          From Purchase
+          <select required value={form.purchaseId} onChange={(e) => setForm({ ...form, purchaseId: e.target.value })}>
+            <option value="" disabled>
+              Choose…
+            </option>
+            {available.map((p) => (
+              <option key={p.id} value={p.id}>
+                {formatDate(p.purchasedOn)} · {formatMoney(p.unitCost)} each · {p.onHand} On Hand
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Quantity
+          <input
+            type="number"
+            min={1}
+            max={chosen?.onHand}
+            step={1}
+            required
+            value={form.quantity}
+            onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+          />
+        </label>
+        <label>
+          Date
+          <input type="date" required value={form.exitedOn} onChange={(e) => setForm({ ...form, exitedOn: e.target.value })} />
+        </label>
+        <label>
+          Exit Reason
+          <select value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value as ExitReason })}>
+            {Object.entries(EXIT_REASONS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
         </label>
         <button type="submit">Record</button>
       </div>

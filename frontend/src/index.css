@@ -65,3 +65,4 @@ button.link.back { margin: 0; justify-self: start; }
 .stats span { font-size: 0.85rem; color: #57606a; }
 .stats strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
 .stack > h3 { margin: 0.5rem 0 0; }
+.row label.wide { flex: 2 1 18rem; }

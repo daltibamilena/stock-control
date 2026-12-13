@@ -97,6 +97,37 @@ export interface Purchase {
 
 export type NewPurchase = Pick<Purchase, 'quantity' | 'purchasedOn' | 'unitCost' | 'suggestedPrice'>
 
+export const EXIT_REASONS = {
+  sold: 'Sold',
+  personal_use_or_gift: 'Personal use or gift',
+  damaged_or_lost: 'Damaged or lost',
+  returned_to_supplier: 'Returned to Supplier',
+} as const
+export type ExitReason = keyof typeof EXIT_REASONS
+
+export interface StockExit {
+  id: string
+  product: { id: string; name: string }
+  purchase: { id: string; purchasedOn: string; unitCost: Money }
+  quantity: number
+  exitedOn: string
+  reason: ExitReason
+}
+
+export interface NewStockExit {
+  purchaseId: string
+  quantity: number
+  exitedOn: string
+  reason: ExitReason
+}
+
+export interface StockExitFilter {
+  productId?: string
+  reason?: ExitReason
+  from?: string
+  to?: string
+}
+
 export interface NewProduct {
   name: string
   productCode: string | null
@@ -132,4 +163,10 @@ export const api = {
   listProductPurchases: (productId: string) => request<Purchase[]>('GET', `/products/${productId}/purchases`),
   recordPurchase: (productId: string, input: NewPurchase) =>
     request<Purchase>('POST', `/products/${productId}/purchases`, input),
+
+  listStockExits: (filter: StockExitFilter = {}) => {
+    const query = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][])
+    return request<StockExit[]>('GET', `/stock-exits${query.size ? `?${query}` : ''}`)
+  },
+  recordStockExit: (input: NewStockExit) => request<StockExit>('POST', '/stock-exits', input),
 }
