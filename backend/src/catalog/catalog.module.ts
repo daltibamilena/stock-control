@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
-import { SuppliersController } from './suppliers.controller.js';
-import { SuppliersService } from './suppliers.service.js';
+import { ProductTypesController, SuppliersController } from './catalog.controllers.js';
+import { ProductTypesService, SuppliersService } from './catalog.services.js';
 
-/** The shared lists Admins maintain: Suppliers (and, later, Product Types). */
+/** The shared lists Admins maintain: Suppliers and Product Types. */
 @Module({
-  controllers: [SuppliersController],
-  providers: [SuppliersService],
-  exports: [SuppliersService],
+  controllers: [SuppliersController, ProductTypesController],
+  providers: [SuppliersService, ProductTypesService],
+  exports: [SuppliersService, ProductTypesService],
 })
 export class CatalogModule {}

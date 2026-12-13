@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { AccountsPage } from './AccountsPage'
-import type { Account } from './api'
-import { SuppliersPage } from './SuppliersPage'
+import { api, type Account } from './api'
+import { CatalogListPage } from './CatalogListPage'
 import { useAuth } from './use-auth'
 
-const ADMIN_PAGES = ['Accounts', 'Suppliers'] as const
+const ADMIN_PAGES = ['Accounts', 'Suppliers', 'Product Types'] as const
 type AdminPage = (typeof ADMIN_PAGES)[number]
 
 export function HomePage({ account }: { account: Account }) {
@@ -35,7 +35,10 @@ export function HomePage({ account }: { account: Account }) {
       <main className="page">
         {!isAdmin && <p className="empty">Nothing here yet.</p>}
         {isAdmin && page === 'Accounts' && <AccountsPage me={account} />}
-        {isAdmin && page === 'Suppliers' && <SuppliersPage />}
+        {isAdmin && page === 'Suppliers' && <CatalogListPage title="Suppliers" noun="Supplier" source={api.suppliers} />}
+        {isAdmin && page === 'Product Types' && (
+          <CatalogListPage title="Product Types" noun="Product Type" source={api.productTypes} />
+        )}
       </main>
     </>
   )

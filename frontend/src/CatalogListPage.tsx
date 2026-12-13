@@ -1,14 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, errorMessage, type Supplier } from './api'
+import { errorMessage, type CatalogApi, type CatalogItem } from './api'
 
-export function SuppliersPage() {
-  const [suppliers, setSuppliers] = useState<Supplier[] | null>(null)
+/** The screen for one shared list (Suppliers, Product Types). `noun` is singular, e.g. "Supplier". */
+export function CatalogListPage({ title, noun, source }: { title: string; noun: string; source: CatalogApi }) {
+  const [items, setItems] = useState<CatalogItem[] | null>(null)
   const [newName, setNewName] = useState('')
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const reload = () => api.listSuppliers().then(setSuppliers, (err) => setError(errorMessage(err)))
-  useEffect(() => void reload(), [])
+  const reload = () => source.list().then(setItems, (err) => setError(errorMessage(err)))
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per list
+  useEffect(() => void reload(), [source])
 
   /** Runs a change, then reloads the list; shows the error if it fails. */
   async function run(change: () => Promise<unknown>) {
@@ -25,19 +27,19 @@ export function SuppliersPage() {
 
   async function onCreate(event: FormEvent) {
     event.preventDefault()
-    if (await run(() => api.createSupplier(newName))) setNewName('')
+    if (await run(() => source.create(newName))) setNewName('')
   }
 
   async function onRename(event: FormEvent) {
     event.preventDefault()
-    if (renaming && (await run(() => api.renameSupplier(renaming.id, renaming.name)))) setRenaming(null)
+    if (renaming && (await run(() => source.rename(renaming.id, renaming.name)))) setRenaming(null)
   }
 
   return (
     <section className="stack">
-      <h2>Suppliers</h2>
+      <h2>{title}</h2>
       <form className="panel" onSubmit={onCreate}>
-        <h3>New Supplier</h3>
+        <h3>New {noun}</h3>
         <div className="row">
           <label>
             Name
@@ -47,8 +49,8 @@ export function SuppliersPage() {
         </div>
       </form>
       {error && <p className="error" role="alert">{error}</p>}
-      {suppliers && suppliers.length === 0 && <p className="empty">No Suppliers yet.</p>}
-      {suppliers && suppliers.length > 0 && (
+      {items && items.length === 0 && <p className="empty">No {title} yet.</p>}
+      {items && items.length > 0 && (
         <table>
           <thead>
             <tr>
@@ -58,7 +60,7 @@ export function SuppliersPage() {
             </tr>
           </thead>
           <tbody>
-            {suppliers.map((s) => (
+            {items.map((s) => (
               <tr key={s.id} className={s.disabled ? 'muted' : undefined}>
                 <td>
                   {renaming?.id === s.id ? (
@@ -86,14 +88,14 @@ export function SuppliersPage() {
                   </button>
                   <button
                     className="link"
-                    onClick={() => void run(() => (s.disabled ? api.enableSupplier(s.id) : api.disableSupplier(s.id)))}
+                    onClick={() => void run(() => (s.disabled ? source.enable(s.id) : source.disable(s.id)))}
                   >
                     {s.disabled ? 'Enable' : 'Disable'}
                   </button>
                   <button
                     className="link danger"
                     onClick={() => {
-                      if (confirm(`Delete ${s.name}? This can't be undone.`)) void run(() => api.deleteSupplier(s.id))
+                      if (confirm(`Delete ${s.name}? This can't be undone.`)) void run(() => source.delete(s.id))
                     }}
                   >
                     Delete

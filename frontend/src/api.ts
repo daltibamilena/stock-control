@@ -46,11 +46,28 @@ export interface NewAccount {
 
 export type AccountChanges = Partial<Pick<NewAccount, 'email' | 'name' | 'password'>>
 
-export interface Supplier {
+/** An entry of a shared list Admins keep: a Supplier or a Product Type. */
+export interface CatalogItem {
   id: string
   name: string
   disabled: boolean
 }
+
+export type Supplier = CatalogItem
+export type ProductType = CatalogItem
+
+/** The same operations for every shared list, at its API path. */
+export function catalogApi(path: '/suppliers' | '/product-types') {
+  return {
+    list: () => request<CatalogItem[]>('GET', path),
+    create: (name: string) => request<CatalogItem>('POST', path, { name }),
+    rename: (id: string, name: string) => request<CatalogItem>('PATCH', `${path}/${id}`, { name }),
+    disable: (id: string) => request<CatalogItem>('POST', `${path}/${id}/disable`),
+    enable: (id: string) => request<CatalogItem>('POST', `${path}/${id}/enable`),
+    delete: (id: string) => request<void>('DELETE', `${path}/${id}`),
+  }
+}
+export type CatalogApi = ReturnType<typeof catalogApi>
 
 export const api = {
   me: () => request<Account>('GET', '/auth/me'),
@@ -65,10 +82,6 @@ export const api = {
   disableReseller: (id: string) => request<Account>('POST', `/accounts/${id}/disable`),
   enableReseller: (id: string) => request<Account>('POST', `/accounts/${id}/enable`),
 
-  listSuppliers: () => request<Supplier[]>('GET', '/suppliers'),
-  createSupplier: (name: string) => request<Supplier>('POST', '/suppliers', { name }),
-  renameSupplier: (id: string, name: string) => request<Supplier>('PATCH', `/suppliers/${id}`, { name }),
-  disableSupplier: (id: string) => request<Supplier>('POST', `/suppliers/${id}/disable`),
-  enableSupplier: (id: string) => request<Supplier>('POST', `/suppliers/${id}/enable`),
-  deleteSupplier: (id: string) => request<void>('DELETE', `/suppliers/${id}`),
+  suppliers: catalogApi('/suppliers'),
+  productTypes: catalogApi('/product-types'),
 }

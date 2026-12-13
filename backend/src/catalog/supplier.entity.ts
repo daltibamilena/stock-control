@@ -1,12 +1,13 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import type { CatalogItem, CatalogRow } from './catalog-list.js';
 
 /** A company whose products Resellers buy and resell. One shared list, kept by Admins. */
 @Entity('suppliers')
-export class SupplierEntity {
+export class SupplierEntity implements CatalogRow {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  /** Unique, ignoring case and surrounding spaces. */
+  /** Unique, ignoring case. */
   @Column({ type: 'text' })
   name: string;
 
@@ -17,12 +18,4 @@ export class SupplierEntity {
   createdAt: Date;
 }
 
-export interface Supplier {
-  id: string;
-  name: string;
-  disabled: boolean;
-}
-
-export function toSupplier(entity: SupplierEntity): Supplier {
-  return { id: entity.id, name: entity.name, disabled: entity.disabledAt !== null };
-}
+export type Supplier = CatalogItem;

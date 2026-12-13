@@ -4,8 +4,8 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] An Admin can register, rename, Disable and re-enable a Product Type.
-- [ ] An Admin can delete an unused Product Type. Deleting one that is in use is refused, with a message suggesting Disable.
-- [ ] Resellers can read the list of active Product Types but cannot change it.
+- [x] An Admin can register, rename, Disable and re-enable a Product Type.
+- [x] An Admin can delete an unused Product Type. Deleting one that is in use is refused, with a message suggesting Disable.
+- [x] Resellers can read the list of active Product Types but cannot change it.

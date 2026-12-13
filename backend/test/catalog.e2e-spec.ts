@@ -51,3 +51,31 @@ describe('Suppliers over HTTP', () => {
       .expect(403);
   });
 });
+
+describe('Product Types over HTTP', () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+  });
+  beforeEach(async () => {
+    await resetDatabase(app);
+    await seedAdmin(app, 'admin@example.com');
+  });
+  afterAll(() => app.close());
+
+  it('lets an Admin register and list Product Types on their own route', async () => {
+    const http = () => request(app.getHttpServer());
+    const res = await http()
+      .post('/api/auth/login')
+      .set('Origin', TEST_WEB_ORIGIN)
+      .send({ email: 'admin@example.com', password: TEST_PASSWORD });
+    const cookie = (res.headers['set-cookie'] as unknown as string[])[0].split(';')[0];
+
+    await http().post('/api/product-types').set('Origin', TEST_WEB_ORIGIN).set('Cookie', cookie).send({ name: 'Perfume' }).expect(201);
+    await http().post('/api/suppliers').set('Origin', TEST_WEB_ORIGIN).set('Cookie', cookie).send({ name: 'Natura' }).expect(201);
+
+    const types = await http().get('/api/product-types').set('Cookie', cookie).expect(200);
+    expect(types.body).toEqual([expect.objectContaining({ name: 'Perfume' })]);
+  });
+});
