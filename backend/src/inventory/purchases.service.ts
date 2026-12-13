@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { Account } from '../accounts/account.entity.js';
@@ -6,7 +6,9 @@ import type { Money } from './money.js';
 import { inventoryOwner } from './owner.js';
 import { ProductEntity } from './product.entity.js';
 import { PurchaseEntity, type Purchase } from './purchase.entity.js';
-import { purchaseOnHand } from './stock.js';
+import { exitedFromPurchase, lockOwnedPurchase, purchaseOnHand } from './stock.js';
+
+export type PurchaseChanges = Partial<NewPurchase>;
 
 export interface NewPurchase {
   quantity: number;
@@ -28,6 +30,40 @@ export class PurchasesService {
       const { id } = await repo.save(repo.create({ productId, ...input }));
       const [purchase] = await this.load(tx, { ids: [id] });
       return purchase;
+    });
+  }
+
+  /**
+   * Corrects a Purchase. Date, Unit Cost and Suggested Price can always
+   * change; the quantity can't go below what has already left in Stock Exits,
+   * so On Hand never goes negative. The current Suggested Price follows,
+   * since it is calculated from the Purchases.
+   */
+  async updatePurchase(actor: Account, id: string, changes: PurchaseChanges): Promise<Purchase> {
+    const resellerId = inventoryOwner(actor);
+    return this.db.transaction(async (tx) => {
+      await lockOwnedPurchase(tx, resellerId, id);
+      if (changes.quantity !== undefined) {
+        const exited = await exitedFromPurchase(tx, id);
+        if (changes.quantity < exited) {
+          throw new ConflictException(`${exited} units have already left this Purchase, so it can't hold fewer`);
+        }
+      }
+      await tx.getRepository(PurchaseEntity).update({ id }, changes);
+      const [purchase] = await this.load(tx, { ids: [id] });
+      return purchase;
+    });
+  }
+
+  /** Deletes a Purchase recorded by mistake. One that Stock Exits came from is refused. */
+  async deletePurchase(actor: Account, id: string): Promise<void> {
+    const resellerId = inventoryOwner(actor);
+    await this.db.transaction(async (tx) => {
+      await lockOwnedPurchase(tx, resellerId, id);
+      if ((await exitedFromPurchase(tx, id)) > 0) {
+        throw new ConflictException('Stock has already left this Purchase, so it can’t be deleted');
+      }
+      await tx.getRepository(PurchaseEntity).delete({ id });
     });
   }
 

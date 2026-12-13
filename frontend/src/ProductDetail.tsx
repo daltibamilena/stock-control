@@ -7,6 +7,7 @@ export function ProductDetail({ productId, onBack }: { productId: string; onBack
   const [product, setProduct] = useState<Product | null>(null)
   const [purchases, setPurchases] = useState<Purchase[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [editing, setEditing] = useState<Purchase | null>(null)
 
   const reload = () =>
     Promise.all([api.getProduct(productId), api.listProductPurchases(productId)]).then(
@@ -48,14 +49,51 @@ export function ProductDetail({ productId, onBack }: { productId: string; onBack
           {purchases && <RecordStockExitForm purchases={purchases} onRecorded={reload} />}
           <h3>Purchases</h3>
           {purchases && purchases.length === 0 && <p className="empty">No Purchases yet.</p>}
-          {purchases && purchases.length > 0 && <PurchasesTable purchases={purchases} />}
+          {purchases && purchases.length > 0 && (
+            <PurchasesTable
+              purchases={purchases}
+              onEdit={setEditing}
+              onDelete={async (p) => {
+                if (!confirm(`Delete the Purchase of ${p.quantity} on ${formatDate(p.purchasedOn)}? This can't be undone.`)) return
+                setError(null)
+                try {
+                  await api.deletePurchase(p.id)
+                  await reload()
+                } catch (err) {
+                  setError(errorMessage(err))
+                }
+              }}
+            />
+          )}
+          {editing && (
+            <EditPurchaseForm
+              key={editing.id}
+              purchase={editing}
+              onDone={() => {
+                setEditing(null)
+                void reload()
+              }}
+              onCancel={() => setEditing(null)}
+            />
+          )}
         </>
       )}
     </section>
   )
 }
 
-export function PurchasesTable({ purchases, showProduct = false }: { purchases: Purchase[]; showProduct?: boolean }) {
+export function PurchasesTable({
+  purchases,
+  showProduct = false,
+  onEdit,
+  onDelete,
+}: {
+  purchases: Purchase[]
+  showProduct?: boolean
+  /** With these, each row gets Edit and Delete. */
+  onEdit?: (purchase: Purchase) => void
+  onDelete?: (purchase: Purchase) => void
+}) {
   return (
     <table>
       <thead>
@@ -66,6 +104,7 @@ export function PurchasesTable({ purchases, showProduct = false }: { purchases: 
           <th className="num">On Hand</th>
           <th className="num">Unit Cost</th>
           <th className="num">Suggested Price</th>
+          {onEdit && <th aria-label="Actions" />}
         </tr>
       </thead>
       <tbody>
@@ -77,6 +116,19 @@ export function PurchasesTable({ purchases, showProduct = false }: { purchases: 
             <td className="num">{p.onHand}</td>
             <td className="num">{formatMoney(p.unitCost)}</td>
             <td className="num">{formatMoney(p.suggestedPrice)}</td>
+            {onEdit && onDelete && (
+              <td className="actions">
+                <button className="link" onClick={() => onEdit(p)}>
+                  Edit
+                </button>
+                {/* Stock has left a Purchase whose On Hand is below its quantity: it can't be deleted. */}
+                {p.onHand === p.quantity && (
+                  <button className="link danger" onClick={() => onDelete(p)}>
+                    Delete
+                  </button>
+                )}
+              </td>
+            )}
           </tr>
         ))}
       </tbody>
@@ -199,6 +251,68 @@ function RecordStockExitForm({ purchases, onRecorded }: { purchases: Purchase[];
           </select>
         </label>
         <button type="submit">Record</button>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+    </form>
+  )
+}
+
+function EditPurchaseForm({ purchase, onDone, onCancel }: { purchase: Purchase; onDone: () => void; onCancel: () => void }) {
+  const exited = purchase.quantity - purchase.onHand
+  const [form, setForm] = useState({
+    quantity: String(purchase.quantity),
+    purchasedOn: purchase.purchasedOn,
+    unitCost: purchase.unitCost.replace('.', ','),
+    suggestedPrice: purchase.suggestedPrice.replace('.', ','),
+  })
+  const [error, setError] = useState<string | null>(null)
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    try {
+      await api.updatePurchase(purchase.id, {
+        quantity: Number(form.quantity),
+        purchasedOn: form.purchasedOn,
+        unitCost: form.unitCost.replace(',', '.'),
+        suggestedPrice: form.suggestedPrice.replace(',', '.'),
+      })
+      onDone()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  return (
+    <form className="panel" onSubmit={onSubmit}>
+      <h3>Edit the Purchase of {formatDate(purchase.purchasedOn)}</h3>
+      <div className="row">
+        <label>
+          Quantity {exited > 0 && <small>(at least {exited}: already left)</small>}
+          <input
+            type="number"
+            min={Math.max(1, exited)}
+            step={1}
+            required
+            value={form.quantity}
+            onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+          />
+        </label>
+        <label>
+          Date
+          <input type="date" required value={form.purchasedOn} onChange={(e) => setForm({ ...form, purchasedOn: e.target.value })} />
+        </label>
+        <label>
+          Unit Cost (R$)
+          <input inputMode="decimal" required value={form.unitCost} onChange={(e) => setForm({ ...form, unitCost: e.target.value })} />
+        </label>
+        <label>
+          Suggested Price (R$)
+          <input inputMode="decimal" required value={form.suggestedPrice} onChange={(e) => setForm({ ...form, suggestedPrice: e.target.value })} />
+        </label>
+        <button type="submit">Save</button>
+        <button type="button" className="secondary" onClick={onCancel}>
+          Cancel
+        </button>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
     </form>

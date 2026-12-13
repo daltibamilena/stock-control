@@ -160,6 +160,8 @@ export const api = {
   getProduct: (id: string) => request<Product>('GET', `/products/${id}`),
 
   listPurchases: () => request<Purchase[]>('GET', '/purchases'),
+  updatePurchase: (id: string, changes: Partial<NewPurchase>) => request<Purchase>('PATCH', `/purchases/${id}`, changes),
+  deletePurchase: (id: string) => request<void>('DELETE', `/purchases/${id}`),
   listProductPurchases: (productId: string) => request<Purchase[]>('GET', `/products/${productId}/purchases`),
   recordPurchase: (productId: string, input: NewPurchase) =>
     request<Purchase>('POST', `/products/${productId}/purchases`, input),

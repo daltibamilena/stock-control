@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { Money } from './money.js';
 
@@ -38,4 +39,28 @@ export async function productStock(em: EntityManager, productIds: string[]): Pro
     [productIds],
   );
   return new Map(rows.map((r) => [r.product_id, { onHand: r.on_hand, suggestedPrice: r.suggested_price }]));
+}
+
+/**
+ * Locks the Purchase for the rest of the transaction (`FOR UPDATE`), or
+ * throws not found unless the owner has it. Every change to what a Purchase
+ * holds goes through this lock.
+ */
+export async function lockOwnedPurchase(tx: EntityManager, resellerId: string, purchaseId: string): Promise<void> {
+  const rows: unknown[] = await tx.query(
+    `SELECT p.id FROM purchases p JOIN products pr ON pr.id = p.product_id
+      WHERE p.id = $1 AND pr.reseller_id = $2
+        FOR UPDATE OF p`,
+    [purchaseId, resellerId],
+  );
+  if (rows.length === 0) throw new NotFoundException('Purchase not found');
+}
+
+/** Units that have left a Purchase in Stock Exits. */
+export async function exitedFromPurchase(em: EntityManager, purchaseId: string): Promise<number> {
+  const [row]: { exited: number }[] = await em.query(
+    `SELECT COALESCE(SUM(quantity), 0)::int AS exited FROM stock_exits WHERE purchase_id = $1`,
+    [purchaseId],
+  );
+  return row.exited;
 }

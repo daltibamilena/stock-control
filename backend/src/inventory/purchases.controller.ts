@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { z } from 'zod';
 import type { Account } from '../accounts/account.entity.js';
@@ -13,6 +13,8 @@ const PurchaseBody = z.object({
   suggestedPrice: PositiveMoney,
 });
 
+const PurchaseChangesBody = PurchaseBody.partial();
+
 @Controller()
 export class PurchasesController {
   constructor(private readonly purchases: PurchasesService) {}
@@ -20,6 +22,21 @@ export class PurchasesController {
   @Get('purchases')
   list(@CurrentUser() actor: Account): Promise<Purchase[]> {
     return this.purchases.listPurchases(actor);
+  }
+
+  @Patch('purchases/:id')
+  update(
+    @CurrentUser() actor: Account,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: PurchaseChangesBody }) body: z.infer<typeof PurchaseChangesBody>,
+  ): Promise<Purchase> {
+    return this.purchases.updatePurchase(actor, id, body);
+  }
+
+  @Delete('purchases/:id')
+  @HttpCode(204)
+  delete(@CurrentUser() actor: Account, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.purchases.deletePurchase(actor, id);
   }
 
   @Get('products/:productId/purchases')

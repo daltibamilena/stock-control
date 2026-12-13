@@ -1,10 +1,10 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { Account } from '../accounts/account.entity.js';
 import { inventoryOwner } from './owner.js';
 import { StockExitEntity, type ExitReason, type StockExit } from './stock-exit.entity.js';
-import { purchaseOnHand } from './stock.js';
+import { lockOwnedPurchase, purchaseOnHand } from './stock.js';
 
 export interface NewStockExit {
   purchaseId: string;
@@ -75,21 +75,6 @@ export class StockExitsService {
       reason: r.reason,
     }));
   }
-}
-
-/**
- * Locks the Purchase for the rest of the transaction (`FOR UPDATE`), or
- * throws not found unless the owner has it. Every change to what a Purchase
- * holds goes through this lock.
- */
-export async function lockOwnedPurchase(tx: EntityManager, resellerId: string, purchaseId: string): Promise<void> {
-  const rows: unknown[] = await tx.query(
-    `SELECT p.id FROM purchases p JOIN products pr ON pr.id = p.product_id
-      WHERE p.id = $1 AND pr.reseller_id = $2
-        FOR UPDATE OF p`,
-    [purchaseId, resellerId],
-  );
-  if (rows.length === 0) throw new NotFoundException('Purchase not found');
 }
 
 /** Refuses taking more than the (locked) Purchase has On Hand. */
