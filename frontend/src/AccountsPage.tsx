@@ -1,9 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, ApiError, type Account, type AccountChanges, type Role } from './api'
-
-function errorMessage(err: unknown): string {
-  return err instanceof ApiError ? err.message : 'Something went wrong. Try again.'
-}
+import { api, errorMessage, type Account, type AccountChanges, type Role } from './api'
 
 export function AccountsPage({ me }: { me: Account }) {
   const [accounts, setAccounts] = useState<Account[] | null>(null)

@@ -4,9 +4,9 @@
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Date, Unit Cost and Suggested Price can always be edited.
-- [ ] The quantity can be edited, but not below what has already left in Stock Exits.
-- [ ] A Purchase with no Stock Exits can be deleted. Deleting one that has Stock Exits is refused.
-- [ ] After an edit or delete, the current Suggested Price is recalculated.
+- [x] Date, Unit Cost and Suggested Price can always be edited.
+- [x] The quantity can be edited, but not below what has already left in Stock Exits.
+- [x] A Purchase with no Stock Exits can be deleted. Deleting one that has Stock Exits is refused.
+- [x] After an edit or delete, the current Suggested Price is recalculated.

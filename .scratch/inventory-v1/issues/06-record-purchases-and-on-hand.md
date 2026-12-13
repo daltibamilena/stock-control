@@ -4,10 +4,10 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The quantity must be a positive whole number. Unit Cost and Suggested Price must be positive amounts in R$, stored as exact decimals.
-- [ ] On Hand is calculated, never stored: for a Product, the sum of its Purchases' quantities (Stock Exits arrive in ticket 07).
-- [ ] The current Suggested Price is the one from the Purchase with the latest date; if two have the same date, the most recently created wins.
-- [ ] A Purchase can't be recorded on another Reseller's Product; it behaves as not found.
-- [ ] A Reseller can list all their Purchases, ordered by date.
+- [x] The quantity must be a positive whole number. Unit Cost and Suggested Price must be positive amounts in R$, stored as exact decimals.
+- [x] On Hand is calculated, never stored: for a Product, the sum of its Purchases' quantities (Stock Exits arrive in ticket 07).
+- [x] The current Suggested Price is the one from the Purchase with the latest date; if two have the same date, the most recently created wins.
+- [x] A Purchase can't be recorded on another Reseller's Product; it behaves as not found.
+- [x] A Reseller can list all their Purchases, ordered by date.

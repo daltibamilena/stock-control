@@ -4,9 +4,9 @@
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A Disabled Product refuses new Purchases but still allows Stock Exits.
-- [ ] A Disabled Product can be re-enabled.
-- [ ] A Product with no Purchases can be deleted. Deleting one that has Purchases is refused, with a message suggesting Disable.
-- [ ] The Product list hides Disabled Products by default and has a toggle to show them.
+- [x] A Disabled Product refuses new Purchases but still allows Stock Exits.
+- [x] A Disabled Product can be re-enabled.
+- [x] A Product with no Purchases can be deleted. Deleting one that has Purchases is refused, with a message suggesting Disable.
+- [x] The Product list hides Disabled Products by default and has a toggle to show them.

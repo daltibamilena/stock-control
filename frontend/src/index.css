@@ -48,3 +48,28 @@ tr.muted td { color: #8c959f; }
 td.actions { text-align: right; white-space: nowrap; }
 td.actions button.link { margin-left: 0.9rem; }
 small { font-weight: 400; color: #57606a; }
+.tabs { display: flex; gap: 0.25rem; margin-right: auto; margin-left: 2rem; }
+button.tab { background: none; color: #57606a; font-weight: 500; padding: 0.35rem 0.8rem; }
+button.tab.active { background: #eef1f4; color: #1f2328; }
+button.link.danger { color: #b42318; }
+form.inline { display: flex; gap: 0.5rem; }
+form.inline input { padding: 0.3rem 0.5rem; }
+form.inline button { padding: 0.3rem 0.8rem; }
+input:disabled { background: #f6f7f9; color: #57606a; }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+button.link.name { margin: 0; font-weight: 500; text-align: left; }
+button.link.back { margin: 0; justify-self: start; }
+.meta { margin: 0.25rem 0 0; color: #57606a; }
+.stats { display: flex; gap: 1rem; }
+.stats div { background: #fff; border: 1px solid #d8dde3; border-radius: 8px; padding: 0.75rem 1.25rem; display: grid; min-width: 10rem; }
+.stats span { font-size: 0.85rem; color: #57606a; }
+.stats strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.stack > h3 { margin: 0.5rem 0 0; }
+.row label.wide { flex: 2 1 18rem; }
+.hint { margin: 0; color: #57606a; font-size: 0.9rem; }
+table.compact th, table.compact td { padding: 0.4rem 0.75rem; }
+table.compact input { width: 6rem; text-align: right; padding: 0.3rem 0.4rem; }
+tfoot td { background: #f6f7f9; font-weight: 600; }
+label.inline { flex-direction: row; align-items: center; gap: 0.4rem; }
+.filters { align-items: flex-end; }
+.acting-for { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; padding: 0.6rem 0.9rem; background: #fff8e1; border: 1px solid #f0d58a; border-radius: 8px; }

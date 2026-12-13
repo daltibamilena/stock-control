@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import type { Account } from '../accounts/account.entity.js';
 import { AccountsService } from '../accounts/accounts.service.js';
+import { ProductTypesService, SuppliersService } from '../catalog/catalog.services.js';
 
 export const TEST_PASSWORD = 'correct horse battery';
 
@@ -22,4 +23,11 @@ export async function seedReseller(
     password: TEST_PASSWORD,
     role: 'reseller',
   });
+}
+
+/** An active Supplier and Product Type to pick, created by the Admin. */
+export async function seedCatalog(app: INestApplication, admin: Account, names = { supplier: 'Natura', productType: 'Perfume' }) {
+  const supplier = await app.get(SuppliersService).create(admin, names.supplier);
+  const productType = await app.get(ProductTypesService).create(admin, names.productType);
+  return { supplier, productType };
 }

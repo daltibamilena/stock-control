@@ -4,8 +4,8 @@
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Quantity, date and Exit Reason can be edited.
-- [ ] A new quantity can't exceed what the Purchase has On Hand plus this exit's current quantity. The check is protected against concurrent changes.
-- [ ] Deleting a Stock Exit puts its units back On Hand on its Purchase.
+- [x] Quantity, date and Exit Reason can be edited.
+- [x] A new quantity can't exceed what the Purchase has On Hand plus this exit's current quantity. The check is protected against concurrent changes.
+- [x] Deleting a Stock Exit puts its units back On Hand on its Purchase.

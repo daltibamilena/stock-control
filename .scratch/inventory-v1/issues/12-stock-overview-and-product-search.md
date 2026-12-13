@@ -4,8 +4,8 @@
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The total Unit Cost held is, for each Purchase, its On Hand times its Unit Cost, summed per Product and in total.
-- [ ] Products can be searched by name and Product Code, and filtered by Supplier and Product Type.
-- [ ] Only the Reseller's own data appears.
+- [x] The total Unit Cost held is, for each Purchase, its On Hand times its Unit Cost, summed per Product and in total.
+- [x] Products can be searched by name and Product Code, and filtered by Supplier and Product Type.
+- [x] Only the Reseller's own data appears.
