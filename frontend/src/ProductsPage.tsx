@@ -15,10 +15,23 @@ export function ProductsPage() {
   const [editing, setEditing] = useState<Product | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
+  const [showDisabled, setShowDisabled] = useState(false)
 
-  const reload = () => api.listProducts().then(setProducts, (err) => setError(errorMessage(err)))
+  const reload = () => api.listProducts(showDisabled).then(setProducts, (err) => setError(errorMessage(err)))
+
+  async function act(action: () => Promise<unknown>) {
+    setError(null)
+    try {
+      await action()
+      await reload()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the toggle changes
+  useEffect(() => void reload(), [showDisabled])
   useEffect(() => {
-    void reload()
     // Resellers get only the entries they can pick (not Disabled).
     Promise.all([api.suppliers.list(), api.productTypes.list()]).then(
       ([suppliers, productTypes]) => setLists({ suppliers, productTypes }),
@@ -43,7 +56,10 @@ export function ProductsPage() {
       <h2>Products</h2>
       {lists && <CreateProductForm lists={lists} onCreated={reload} />}
       {error && <p className="error" role="alert">{error}</p>}
-      {products && products.length === 0 && <p className="empty">No Products yet.</p>}
+      <label className="inline">
+        <input type="checkbox" checked={showDisabled} onChange={(e) => setShowDisabled(e.target.checked)} /> Show Disabled
+      </label>
+      {products && products.length === 0 && <p className="empty">{showDisabled ? "No Products yet." : "No active Products. Tick Show Disabled to see the rest."}</p>}
       {products && products.length > 0 && (
         <table>
           <thead>
@@ -73,6 +89,23 @@ export function ProductsPage() {
                 <td className="actions">
                   <button className="link" onClick={() => setEditing(p)}>
                     Edit
+                  </button>
+                  {p.disabled ? (
+                    <button className="link" onClick={() => void act(() => api.enableProduct(p.id))}>
+                      Enable
+                    </button>
+                  ) : (
+                    <button className="link" onClick={() => void act(() => api.disableProduct(p.id))}>
+                      Disable
+                    </button>
+                  )}
+                  <button
+                    className="link danger"
+                    onClick={() => {
+                      if (confirm(`Delete ${p.name}? This can't be undone.`)) void act(() => api.deleteProduct(p.id))
+                    }}
+                  >
+                    Delete
                   </button>
                 </td>
               </tr>

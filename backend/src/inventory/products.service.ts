@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, type EntityManager } from 'typeorm';
+import { DataSource, IsNull, type EntityManager } from 'typeorm';
+import { FOREIGN_KEY_VIOLATION, isPostgresError } from '../database/postgres-errors.js';
 import type { Account } from '../accounts/account.entity.js';
 import { ProductTypeEntity } from '../catalog/product-type.entity.js';
 import { SupplierEntity } from '../catalog/supplier.entity.js';
@@ -49,11 +50,11 @@ export class ProductsService {
     });
   }
 
-  /** The owner's Products, by name. */
-  async listProducts(actor: Account): Promise<Product[]> {
+  /** The owner's Products, by name. Disabled ones only when asked for. */
+  async listProducts(actor: Account, { includeDisabled = false } = {}): Promise<Product[]> {
     const resellerId = inventoryOwner(actor);
     const rows = await this.db.getRepository(ProductEntity).find({
-      where: { resellerId },
+      where: includeDisabled ? { resellerId } : { resellerId, disabledAt: IsNull() },
       relations: RELATIONS,
       order: { name: 'ASC', createdAt: 'ASC' },
     });
@@ -81,6 +82,45 @@ export class ProductsService {
         { name: row.name, productCode: row.productCode, productTypeId: row.productTypeId },
       );
       return withStock(tx, await repo.findOneOrFail({ where: { id }, relations: RELATIONS }));
+    });
+  }
+
+  /**
+   * Stops a Product taking new Purchases. Stock Exits still work, so what is
+   * left can be sold off. Takes the Product's row lock, so it waits for a
+   * Purchase being recorded on it.
+   */
+  async disableProduct(actor: Account, id: string): Promise<Product> {
+    return this.setDisabled(actor, id, true);
+  }
+
+  async enableProduct(actor: Account, id: string): Promise<Product> {
+    return this.setDisabled(actor, id, false);
+  }
+
+  /** Deletes a Product with no Purchases. One that has Purchases can only be Disabled. */
+  async deleteProduct(actor: Account, id: string): Promise<void> {
+    const resellerId = inventoryOwner(actor);
+    await this.findOwned(this.db.manager, resellerId, id);
+    try {
+      // The foreign key from purchases decides, so this can't race a new Purchase.
+      await this.db.getRepository(ProductEntity).delete({ id, resellerId });
+    } catch (err) {
+      if (isPostgresError(err, FOREIGN_KEY_VIOLATION)) {
+        throw new ConflictException('This Product has Purchases, so it can only be Disabled');
+      }
+      throw err;
+    }
+  }
+
+  private async setDisabled(actor: Account, id: string, disabled: boolean): Promise<Product> {
+    const resellerId = inventoryOwner(actor);
+    return this.db.transaction(async (tx) => {
+      const row = await this.findOwned(tx, resellerId, id);
+      if (disabled !== (row.disabledAt !== null)) {
+        await tx.getRepository(ProductEntity).update({ id }, { disabledAt: disabled ? new Date() : null });
+      }
+      return withStock(tx, await this.findOwned(tx, resellerId, id));
     });
   }
 

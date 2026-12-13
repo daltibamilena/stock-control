@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { z } from 'zod';
 import type { Account } from '../accounts/account.entity.js';
@@ -22,13 +22,31 @@ const UpdateBody = z.strictObject({
   productTypeId: z.uuid().optional(),
 });
 
+const ListQuery = z.object({ includeDisabled: z.stringbool().optional() });
+
 @Controller('products')
 export class ProductsController {
   constructor(private readonly products: ProductsService) {}
 
   @Get()
-  list(@CurrentUser() actor: Account): Promise<Product[]> {
-    return this.products.listProducts(actor);
+  list(@CurrentUser() actor: Account, @Query({ schema: ListQuery }) query: z.infer<typeof ListQuery>): Promise<Product[]> {
+    return this.products.listProducts(actor, query);
+  }
+
+  @Post(':id/disable')
+  disable(@CurrentUser() actor: Account, @Param('id', ParseUUIDPipe) id: string): Promise<Product> {
+    return this.products.disableProduct(actor, id);
+  }
+
+  @Post(':id/enable')
+  enable(@CurrentUser() actor: Account, @Param('id', ParseUUIDPipe) id: string): Promise<Product> {
+    return this.products.enableProduct(actor, id);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  delete(@CurrentUser() actor: Account, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.products.deleteProduct(actor, id);
   }
 
   @Get(':id')

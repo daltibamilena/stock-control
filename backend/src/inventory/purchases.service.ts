@@ -25,7 +25,10 @@ export class PurchasesService {
   async recordPurchase(actor: Account, productId: string, input: NewPurchase): Promise<Purchase> {
     const resellerId = inventoryOwner(actor);
     return this.db.transaction(async (tx) => {
-      await requireOwnedProduct(tx, resellerId, productId, { lock: true });
+      const product = await requireOwnedProduct(tx, resellerId, productId, { lock: true });
+      if (product.disabledAt !== null) {
+        throw new ConflictException('This Product is Disabled, so it takes no new Purchases');
+      }
       const repo = tx.getRepository(PurchaseEntity);
       const { id } = await repo.save(repo.create({ productId, ...input }));
       const [purchase] = await this.load(tx, { ids: [id] });

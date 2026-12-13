@@ -45,7 +45,11 @@ export function ProductDetail({ productId, onBack }: { productId: string; onBack
               <strong>{formatMoney(product.suggestedPrice)}</strong>
             </div>
           </div>
-          <RecordPurchaseForm productId={product.id} onRecorded={reload} />
+          {product.disabled ? (
+            <p className="hint">This Product is Disabled: it takes no new Purchases, but what is On Hand can still leave.</p>
+          ) : (
+            <RecordPurchaseForm productId={product.id} onRecorded={reload} />
+          )}
           {purchases && <RecordStockExitForm purchases={purchases} onRecorded={reload} />}
           <h3>Purchases</h3>
           {purchases && purchases.length === 0 && <p className="empty">No Purchases yet.</p>}

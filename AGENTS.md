@@ -22,4 +22,4 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 ## Commits
 
-Use Conventional Commits: `prefix: message`, e.g. `feat: add Product Type list`, `fix: ...`, `chore: ...`, `test: ...`, `docs: ...`, `refactor: ...`.
+Use Conventional Commits: `prefix: message`, e.g. `feat: add Product Type list`, `fix: ...`, `chore: ...`, `test: ...`, `docs: ...`, `refactor: ...`. Do not add `Co-Authored-By` trailers or other AI attribution.

@@ -154,7 +154,11 @@ export const api = {
   suppliers: catalogApi('/suppliers'),
   productTypes: catalogApi('/product-types'),
 
-  listProducts: () => request<Product[]>('GET', '/products'),
+  listProducts: (includeDisabled = false) =>
+    request<Product[]>('GET', includeDisabled ? '/products?includeDisabled=true' : '/products'),
+  disableProduct: (id: string) => request<Product>('POST', `/products/${id}/disable`),
+  enableProduct: (id: string) => request<Product>('POST', `/products/${id}/enable`),
+  deleteProduct: (id: string) => request<void>('DELETE', `/products/${id}`),
   createProduct: (input: NewProduct) => request<Product>('POST', '/products', input),
   updateProduct: (id: string, changes: ProductChanges) => request<Product>('PATCH', `/products/${id}`, changes),
   getProduct: (id: string) => request<Product>('GET', `/products/${id}`),

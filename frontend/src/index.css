@@ -70,3 +70,4 @@ button.link.back { margin: 0; justify-self: start; }
 table.compact th, table.compact td { padding: 0.4rem 0.75rem; }
 table.compact input { width: 6rem; text-align: right; padding: 0.3rem 0.4rem; }
 tfoot td { background: #f6f7f9; font-weight: 600; }
+label.inline { flex-direction: row; align-items: center; gap: 0.4rem; }
