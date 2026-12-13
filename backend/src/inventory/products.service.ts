@@ -3,10 +3,9 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { Brackets, DataSource, type EntityManager } from 'typeorm';
 import type { Money } from './money.js';
 import { FOREIGN_KEY_VIOLATION, isPostgresError } from '../database/postgres-errors.js';
-import type { Account } from '../accounts/account.entity.js';
 import { ProductTypeEntity } from '../catalog/product-type.entity.js';
 import { SupplierEntity } from '../catalog/supplier.entity.js';
-import { inventoryOwner } from './owner.js';
+import { inventoryOwner, type InventoryActor } from './owner.js';
 import { ProductEntity, toProduct, type Product } from './product.entity.js';
 import { productStock, stockTotals } from './stock.js';
 
@@ -42,8 +41,8 @@ export interface StockOverview {
 export class ProductsService {
   constructor(@InjectDataSource() private readonly db: DataSource) {}
 
-  async createProduct(actor: Account, input: NewProduct): Promise<Product> {
-    const resellerId = inventoryOwner(actor);
+  async createProduct(actor: InventoryActor, input: NewProduct): Promise<Product> {
+    const resellerId = await inventoryOwner(this.db.manager, actor);
     return this.db.transaction(async (tx) => {
       // Lock the picked entries so they can't be Disabled while this Product is created.
       await requireActive(tx, SupplierEntity, input.supplierId, 'Supplier');
@@ -67,8 +66,8 @@ export class ProductsService {
    * The owner's Products, by name, narrowed by the filter. Disabled ones only
    * when asked for. `search` matches the name or Product Code, ignoring case.
    */
-  async listProducts(actor: Account, filter: ProductFilter = {}): Promise<Product[]> {
-    const resellerId = inventoryOwner(actor);
+  async listProducts(actor: InventoryActor, filter: ProductFilter = {}): Promise<Product[]> {
+    const resellerId = await inventoryOwner(this.db.manager, actor);
     const query = this.db
       .getRepository(ProductEntity)
       .createQueryBuilder('product')
@@ -95,18 +94,18 @@ export class ProductsService {
   }
 
   /** The filtered Products plus their totals: On Hand and what the units held cost. */
-  async stockOverview(actor: Account, filter: ProductFilter = {}): Promise<StockOverview> {
+  async stockOverview(actor: InventoryActor, filter: ProductFilter = {}): Promise<StockOverview> {
     const products = await this.listProducts(actor, filter);
     const totals = await stockTotals(this.db.manager, products.map((p) => p.id));
     return { products, totals };
   }
 
-  async getProduct(actor: Account, id: string): Promise<Product> {
-    return withStock(this.db.manager, await this.findOwned(this.db.manager, inventoryOwner(actor), id));
+  async getProduct(actor: InventoryActor, id: string): Promise<Product> {
+    return withStock(this.db.manager, await this.findOwned(this.db.manager, await inventoryOwner(this.db.manager, actor), id));
   }
 
-  async updateProduct(actor: Account, id: string, changes: ProductChanges): Promise<Product> {
-    const resellerId = inventoryOwner(actor);
+  async updateProduct(actor: InventoryActor, id: string, changes: ProductChanges): Promise<Product> {
+    const resellerId = await inventoryOwner(this.db.manager, actor);
     return this.db.transaction(async (tx) => {
       const row = await this.findOwned(tx, resellerId, id);
       if (changes.productTypeId !== undefined && changes.productTypeId !== row.productTypeId) {
@@ -129,17 +128,17 @@ export class ProductsService {
    * left can be sold off. Takes the Product's row lock, so it waits for a
    * Purchase being recorded on it.
    */
-  async disableProduct(actor: Account, id: string): Promise<Product> {
+  async disableProduct(actor: InventoryActor, id: string): Promise<Product> {
     return this.setDisabled(actor, id, true);
   }
 
-  async enableProduct(actor: Account, id: string): Promise<Product> {
+  async enableProduct(actor: InventoryActor, id: string): Promise<Product> {
     return this.setDisabled(actor, id, false);
   }
 
   /** Deletes a Product with no Purchases. One that has Purchases can only be Disabled. */
-  async deleteProduct(actor: Account, id: string): Promise<void> {
-    const resellerId = inventoryOwner(actor);
+  async deleteProduct(actor: InventoryActor, id: string): Promise<void> {
+    const resellerId = await inventoryOwner(this.db.manager, actor);
     await this.findOwned(this.db.manager, resellerId, id);
     try {
       // The foreign key from purchases decides, so this can't race a new Purchase.
@@ -152,8 +151,8 @@ export class ProductsService {
     }
   }
 
-  private async setDisabled(actor: Account, id: string, disabled: boolean): Promise<Product> {
-    const resellerId = inventoryOwner(actor);
+  private async setDisabled(actor: InventoryActor, id: string, disabled: boolean): Promise<Product> {
+    const resellerId = await inventoryOwner(this.db.manager, actor);
     return this.db.transaction(async (tx) => {
       const row = await this.findOwned(tx, resellerId, id);
       if (disabled !== (row.disabledAt !== null)) {

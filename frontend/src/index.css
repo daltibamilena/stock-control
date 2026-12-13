@@ -72,3 +72,4 @@ table.compact input { width: 6rem; text-align: right; padding: 0.3rem 0.4rem; }
 tfoot td { background: #f6f7f9; font-weight: 600; }
 label.inline { flex-direction: row; align-items: center; gap: 0.4rem; }
 .filters { align-items: flex-end; }
+.acting-for { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; padding: 0.6rem 0.9rem; background: #fff8e1; border: 1px solid #f0d58a; border-radius: 8px; }

@@ -1,8 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
-import type { Account } from '../accounts/account.entity.js';
-import { inventoryOwner } from './owner.js';
+import { inventoryOwner, type InventoryActor } from './owner.js';
 import { StockExitEntity, type ExitReason, type StockExit } from './stock-exit.entity.js';
 import { lockOwnedPurchase, purchaseOnHand } from './stock.js';
 
@@ -41,7 +40,7 @@ export class StockExitsService {
    * Purchase hasn't that many On Hand. The Purchase is locked first, so
    * concurrent exits from it are checked one after another and can't overdraw it.
    */
-  async recordStockExit(actor: Account, input: NewStockExit): Promise<StockExit> {
+  async recordStockExit(actor: InventoryActor, input: NewStockExit): Promise<StockExit> {
     const { purchaseId, quantity, exitedOn, reason } = input;
     const [exit] = await this.recordSplitStockExit(actor, { exitedOn, reason, parts: [{ purchaseId, quantity }] });
     return exit;
@@ -52,8 +51,8 @@ export class StockExitsService {
    * Purchase's On Hand (or isn't the owner's), nothing is recorded. Each part
    * follows the same rules as a single Stock Exit.
    */
-  async recordSplitStockExit(actor: Account, input: SplitStockExit): Promise<StockExit[]> {
-    const resellerId = inventoryOwner(actor);
+  async recordSplitStockExit(actor: InventoryActor, input: SplitStockExit): Promise<StockExit[]> {
+    const resellerId = await inventoryOwner(this.db.manager, actor);
     const purchaseIds = input.parts.map((p) => p.purchaseId);
     if (new Set(purchaseIds).size !== purchaseIds.length) {
       throw new BadRequestException('Each Purchase can appear only once');
@@ -76,8 +75,8 @@ export class StockExitsService {
    * Corrects a Stock Exit. A new quantity can't exceed what its Purchase has
    * On Hand plus what this exit already took, checked under the Purchase lock.
    */
-  async updateStockExit(actor: Account, id: string, changes: StockExitChanges): Promise<StockExit> {
-    const resellerId = inventoryOwner(actor);
+  async updateStockExit(actor: InventoryActor, id: string, changes: StockExitChanges): Promise<StockExit> {
+    const resellerId = await inventoryOwner(this.db.manager, actor);
     return this.db.transaction(async (tx) => {
       const current = await this.lockOwnedExit(tx, resellerId, id);
       if (changes.quantity !== undefined && changes.quantity > current.quantity) {
@@ -90,8 +89,8 @@ export class StockExitsService {
   }
 
   /** Deletes a Stock Exit; its units are back On Hand on its Purchase. */
-  async deleteStockExit(actor: Account, id: string): Promise<void> {
-    const resellerId = inventoryOwner(actor);
+  async deleteStockExit(actor: InventoryActor, id: string): Promise<void> {
+    const resellerId = await inventoryOwner(this.db.manager, actor);
     await this.db.transaction(async (tx) => {
       await this.lockOwnedExit(tx, resellerId, id);
       await tx.getRepository(StockExitEntity).delete({ id });
@@ -114,8 +113,8 @@ export class StockExitsService {
   }
 
   /** The owner's Stock Exits, newest first, optionally filtered. */
-  async listStockExits(actor: Account, filter: StockExitFilter = {}): Promise<StockExit[]> {
-    return this.load(this.db.manager, { resellerId: inventoryOwner(actor), ...filter });
+  async listStockExits(actor: InventoryActor, filter: StockExitFilter = {}): Promise<StockExit[]> {
+    return this.load(this.db.manager, { resellerId: await inventoryOwner(this.db.manager, actor), ...filter });
   }
 
   private async load(

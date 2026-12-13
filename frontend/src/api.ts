@@ -21,11 +21,20 @@ export class ApiError extends Error {
   }
 }
 
+/** The Reseller an Admin is acting for; sent on every request so Inventory calls reach their stock. */
+let actingFor: string | null = null
+export function setActingFor(resellerId: string | null) {
+  actingFor = resellerId
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (actingFor) headers['X-Act-For'] = actingFor
   const res = await fetch(`/api${path}`, {
     method,
     credentials: 'same-origin',
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   if (!res.ok) {

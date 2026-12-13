@@ -139,3 +139,38 @@ describe('Stock Exits over HTTP', () => {
     await request(app.getHttpServer()).get('/api/stock-exits?from=yesterday').set('Cookie', cookie).expect(400);
   });
 });
+
+describe('An Admin acting for a Reseller over HTTP', () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+  });
+  afterAll(() => app.close());
+
+  it('uses the x-act-for header; without it the Admin is refused', async () => {
+    await resetDatabase(app);
+    const admin = await seedAdmin(app, 'admin@example.com');
+    const bia = await seedReseller(app, admin, 'bia@example.com');
+    const { supplier, productType } = await seedCatalog(app, admin);
+    const http = () => request(app.getHttpServer());
+    const login = await http()
+      .post('/api/auth/login')
+      .set('Origin', TEST_WEB_ORIGIN)
+      .send({ email: 'admin@example.com', password: TEST_PASSWORD });
+    const cookie = (login.headers['set-cookie'] as unknown as string[])[0].split(';')[0];
+
+    await http().get('/api/products').set('Cookie', cookie).expect(403);
+    await http().get('/api/products').set('Cookie', cookie).set('x-act-for', 'not-an-id').expect(400);
+
+    const created = await http()
+      .post('/api/products')
+      .set('Origin', TEST_WEB_ORIGIN)
+      .set('Cookie', cookie)
+      .set('x-act-for', bia.id)
+      .send({ name: 'Essencial', supplierId: supplier.id, productTypeId: productType.id })
+      .expect(201);
+    const list = await http().get('/api/products').set('Cookie', cookie).set('x-act-for', bia.id).expect(200);
+    expect(list.body).toEqual([created.body]);
+  });
+});

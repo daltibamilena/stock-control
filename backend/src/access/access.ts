@@ -9,10 +9,12 @@ export type Permission =
   | 'accounts.manage'
   | 'catalog.manage'
   /** Holding stock: owning Products, Purchases and Stock Exits. */
-  | 'inventory.hold';
+  | 'inventory.hold'
+  /** Acting on any Reseller's inventory on their behalf. */
+  | 'inventory.act_for';
 
 const PERMISSIONS: Record<Role, readonly Permission[]> = {
-  admin: ['accounts.manage', 'catalog.manage'],
+  admin: ['accounts.manage', 'catalog.manage', 'inventory.act_for'],
   reseller: ['inventory.hold'],
 };
 

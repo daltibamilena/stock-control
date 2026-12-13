@@ -1,9 +1,8 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
-import type { Account } from '../accounts/account.entity.js';
 import type { Money } from './money.js';
-import { inventoryOwner } from './owner.js';
+import { inventoryOwner, type InventoryActor } from './owner.js';
 import { ProductEntity } from './product.entity.js';
 import { PurchaseEntity, type Purchase } from './purchase.entity.js';
 import { exitedFromPurchase, lockOwnedPurchase, purchaseOnHand } from './stock.js';
@@ -22,8 +21,8 @@ export interface NewPurchase {
 export class PurchasesService {
   constructor(@InjectDataSource() private readonly db: DataSource) {}
 
-  async recordPurchase(actor: Account, productId: string, input: NewPurchase): Promise<Purchase> {
-    const resellerId = inventoryOwner(actor);
+  async recordPurchase(actor: InventoryActor, productId: string, input: NewPurchase): Promise<Purchase> {
+    const resellerId = await inventoryOwner(this.db.manager, actor);
     return this.db.transaction(async (tx) => {
       const product = await requireOwnedProduct(tx, resellerId, productId, { lock: true });
       if (product.disabledAt !== null) {
@@ -42,8 +41,8 @@ export class PurchasesService {
    * so On Hand never goes negative. The current Suggested Price follows,
    * since it is calculated from the Purchases.
    */
-  async updatePurchase(actor: Account, id: string, changes: PurchaseChanges): Promise<Purchase> {
-    const resellerId = inventoryOwner(actor);
+  async updatePurchase(actor: InventoryActor, id: string, changes: PurchaseChanges): Promise<Purchase> {
+    const resellerId = await inventoryOwner(this.db.manager, actor);
     return this.db.transaction(async (tx) => {
       await lockOwnedPurchase(tx, resellerId, id);
       if (changes.quantity !== undefined) {
@@ -59,8 +58,8 @@ export class PurchasesService {
   }
 
   /** Deletes a Purchase recorded by mistake. One that Stock Exits came from is refused. */
-  async deletePurchase(actor: Account, id: string): Promise<void> {
-    const resellerId = inventoryOwner(actor);
+  async deletePurchase(actor: InventoryActor, id: string): Promise<void> {
+    const resellerId = await inventoryOwner(this.db.manager, actor);
     await this.db.transaction(async (tx) => {
       await lockOwnedPurchase(tx, resellerId, id);
       if ((await exitedFromPurchase(tx, id)) > 0) {
@@ -71,13 +70,13 @@ export class PurchasesService {
   }
 
   /** The owner's Purchases across Products, newest first. */
-  async listPurchases(actor: Account): Promise<Purchase[]> {
-    return this.load(this.db.manager, { resellerId: inventoryOwner(actor) });
+  async listPurchases(actor: InventoryActor): Promise<Purchase[]> {
+    return this.load(this.db.manager, { resellerId: await inventoryOwner(this.db.manager, actor) });
   }
 
   /** One Product's Purchases, newest first. Another Reseller's Product is not found. */
-  async listProductPurchases(actor: Account, productId: string): Promise<Purchase[]> {
-    const resellerId = inventoryOwner(actor);
+  async listProductPurchases(actor: InventoryActor, productId: string): Promise<Purchase[]> {
+    const resellerId = await inventoryOwner(this.db.manager, actor);
     await requireOwnedProduct(this.db.manager, resellerId, productId);
     return this.load(this.db.manager, { resellerId, productId });
   }

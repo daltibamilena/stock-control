@@ -42,7 +42,6 @@ export function ProductsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the toggle changes
   useEffect(() => void reload(), [filter])
   useEffect(() => {
-    // Resellers get only the entries they can pick (not Disabled).
     Promise.all([api.suppliers.list(), api.productTypes.list()]).then(
       ([suppliers, productTypes]) => setLists({ suppliers, productTypes }),
       (err) => setError(errorMessage(err)),
@@ -64,7 +63,13 @@ export function ProductsPage() {
   return (
     <section className="stack">
       <h2>Products</h2>
-      {lists && <CreateProductForm lists={lists} onCreated={reload} />}
+      {lists && (
+        <CreateProductForm
+          // Only active entries can be picked for a new Product (an Admin's lists include Disabled ones).
+          lists={{ suppliers: lists.suppliers.filter((s) => !s.disabled), productTypes: lists.productTypes.filter((t) => !t.disabled) }}
+          onCreated={reload}
+        />
+      )}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row filters">
         <label>

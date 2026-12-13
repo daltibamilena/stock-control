@@ -4,9 +4,9 @@
 
 **Blocked by:** 08, 09, 11, 12
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] An Admin can filter by Reseller and view that Reseller's Products, Purchases, Stock Exits and overview.
-- [ ] An Admin can create, edit, Disable and delete records on a Reseller's behalf, under the same rules a Reseller follows.
-- [ ] Anything an Admin creates belongs to the chosen Reseller; an Admin can never own a Product.
-- [ ] Tests cover Admin reach for every Inventory operation.
+- [x] An Admin can filter by Reseller and view that Reseller's Products, Purchases, Stock Exits and overview.
+- [x] An Admin can create, edit, Disable and delete records on a Reseller's behalf, under the same rules a Reseller follows.
+- [x] Anything an Admin creates belongs to the chosen Reseller; an Admin can never own a Product.
+- [x] Tests cover Admin reach for every Inventory operation.
