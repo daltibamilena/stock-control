@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
 import { inventoryOwner, type InventoryActor } from '../core/owner.js';
 import { StockExitEntity, type ExitReason, type StockExit } from './stock-exit.entity.js';
-import { lockOwnedPurchase, purchaseOnHand } from '../core/stock.js';
+import { lockAndCheckStock, lockOwnedPurchase, requireOnHand } from '../core/stock.js';
 
 export interface NewStockExit {
   purchaseId: string;
@@ -53,14 +53,9 @@ export class StockExitsService {
    */
   async recordSplitStockExit(actor: InventoryActor, input: SplitStockExit): Promise<StockExit[]> {
     const resellerId = await inventoryOwner(this.db.manager, actor);
-    const purchaseIds = input.parts.map((p) => p.purchaseId);
-    if (new Set(purchaseIds).size !== purchaseIds.length) {
-      throw new BadRequestException('Each Purchase can appear only once');
-    }
+    refuseSold(input.reason);
     return this.db.transaction(async (tx) => {
-      // Lock in one fixed order, so two splits over the same Purchases can't deadlock.
-      for (const purchaseId of [...purchaseIds].sort()) await lockOwnedPurchase(tx, resellerId, purchaseId);
-      for (const part of input.parts) await requireOnHand(tx, part.purchaseId, part.quantity);
+      await lockAndCheckStock(tx, resellerId, input.parts);
       const repo = tx.getRepository(StockExitEntity);
       const saved = await repo.save(
         input.parts.map((part) => repo.create({ ...part, exitedOn: input.exitedOn, reason: input.reason })),
@@ -79,6 +74,7 @@ export class StockExitsService {
     const resellerId = await inventoryOwner(this.db.manager, actor);
     return this.db.transaction(async (tx) => {
       const current = await this.lockOwnedExit(tx, resellerId, id);
+      if (changes.reason !== undefined) refuseSold(changes.reason);
       if (changes.quantity !== undefined && changes.quantity > current.quantity) {
         await requireOnHand(tx, current.purchaseId, changes.quantity - current.quantity);
       }
@@ -109,6 +105,9 @@ export class StockExitsService {
     // Re-read under the lock: another request may have changed or deleted it meanwhile.
     const current = await repo.findOneBy({ id });
     if (!current) throw new NotFoundException('Stock Exit not found');
+    if (current.saleLineId !== null) {
+      throw new ConflictException('This Stock Exit is part of a Sale; change it through the Sale');
+    }
     return current;
   }
 
@@ -126,6 +125,7 @@ export class StockExitsService {
       .createQueryBuilder('exit')
       .innerJoinAndSelect('exit.purchase', 'purchase')
       .innerJoinAndSelect('purchase.product', 'product')
+      .leftJoinAndSelect('exit.saleLine', 'saleLine')
       .where('product.reseller_id = :resellerId', { resellerId: filter.resellerId })
       .orderBy('exit.exited_on', 'DESC')
       .addOrderBy('exit.created_at', 'DESC');
@@ -142,16 +142,12 @@ export class StockExitsService {
       quantity: r.quantity,
       exitedOn: r.exitedOn,
       reason: r.reason,
+      sale: r.saleLine ? { id: r.saleLine.saleId } : null,
     }));
   }
 }
 
-/** Refuses taking `quantity` more than the (locked) Purchase has On Hand. */
-async function requireOnHand(tx: EntityManager, purchaseId: string, quantity: number): Promise<void> {
-  const onHand = (await purchaseOnHand(tx, [purchaseId])).get(purchaseId) ?? 0;
-  if (quantity > onHand) {
-    throw new ConflictException(
-      onHand === 0 ? 'This Purchase has nothing On Hand' : `This Purchase has only ${onHand} On Hand`,
-    );
-  }
+/** Sold is set only by a Sale (ADR 0002). */
+function refuseSold(reason: ExitReason): void {
+  if (reason === 'sold') throw new BadRequestException('Record a Sale to record selling');
 }

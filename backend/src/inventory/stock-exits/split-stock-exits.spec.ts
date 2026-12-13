@@ -40,7 +40,7 @@ describe('Splitting an exit across Purchases', () => {
   const onHand = async () =>
     Object.fromEntries((await purchases.listProductPurchases(bia, productId)).map((p) => [p.id === a.id ? 'a' : 'b', p.onHand]));
   const split = (parts: { purchaseId: string; quantity: number }[]) =>
-    exits.recordSplitStockExit(bia, { exitedOn: '2026-12-01', reason: 'sold', parts });
+    exits.recordSplitStockExit(bia, { exitedOn: '2026-12-01', reason: 'personal_use_or_gift', parts });
 
   it('records one Stock Exit per Purchase, sharing the date and Exit Reason', async () => {
     const recorded = await split([
@@ -49,8 +49,8 @@ describe('Splitting an exit across Purchases', () => {
     ]);
 
     expect(recorded.map((e) => [e.purchase.unitCost, e.quantity, e.exitedOn, e.reason])).toEqual([
-      ['20.00', 4, '2026-12-01', 'sold'],
-      ['22.00', 2, '2026-12-01', 'sold'],
+      ['20.00', 4, '2026-12-01', 'personal_use_or_gift'],
+      ['22.00', 2, '2026-12-01', 'personal_use_or_gift'],
     ]);
     expect(await onHand()).toEqual({ a: 0, b: 8 });
   });
@@ -71,7 +71,7 @@ describe('Splitting an exit across Purchases', () => {
     await expect(
       exits.recordSplitStockExit(carla, {
         exitedOn: '2026-12-01',
-        reason: 'sold',
+        reason: 'personal_use_or_gift',
         parts: [{ purchaseId: a.id, quantity: 1 }],
       }),
     ).rejects.toBeInstanceOf(NotFoundException);

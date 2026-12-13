@@ -45,7 +45,7 @@ describe('Stock Exits', () => {
     purchaseId: first.id,
     quantity: 3,
     exitedOn: '2026-12-01',
-    reason: 'sold',
+    reason: 'personal_use_or_gift',
     ...overrides,
   });
   const onHand = async (purchase: Purchase) =>
@@ -61,6 +61,7 @@ describe('Stock Exits', () => {
       quantity: 2,
       exitedOn: '2026-12-01',
       reason: 'damaged_or_lost',
+      sale: null,
     });
   });
 
@@ -109,8 +110,8 @@ describe('Stock Exits', () => {
 
   describe('listing', () => {
     beforeEach(async () => {
-      await exits.recordStockExit(bia, exit({ exitedOn: '2026-11-15', reason: 'sold' }));
-      await exits.recordStockExit(bia, exit({ exitedOn: '2026-12-01', reason: 'personal_use_or_gift', quantity: 1 }));
+      await exits.recordStockExit(bia, exit({ exitedOn: '2026-11-15', reason: 'personal_use_or_gift' }));
+      await exits.recordStockExit(bia, exit({ exitedOn: '2026-12-01', reason: 'damaged_or_lost', quantity: 1 }));
       const kaiakPurchase = await purchases.recordPurchase(bia, kaiak.id, {
         quantity: 4,
         purchasedOn: '2026-11-01',
@@ -125,20 +126,20 @@ describe('Stock Exits', () => {
 
     it('lists every Stock Exit, newest first', async () => {
       expect(summary(await exits.listStockExits(bia))).toEqual([
-        'Kaiak 2026-12-10 sold',
-        'Essencial 2026-12-01 personal_use_or_gift',
-        'Essencial 2026-11-15 sold',
+        'Kaiak 2026-12-10 personal_use_or_gift',
+        'Essencial 2026-12-01 damaged_or_lost',
+        'Essencial 2026-11-15 personal_use_or_gift',
       ]);
     });
 
     it('filters by Product, Exit Reason and dates', async () => {
-      expect(summary(await exits.listStockExits(bia, { productId: kaiak.id }))).toEqual(['Kaiak 2026-12-10 sold']);
-      expect(summary(await exits.listStockExits(bia, { reason: 'sold' }))).toEqual([
-        'Kaiak 2026-12-10 sold',
-        'Essencial 2026-11-15 sold',
+      expect(summary(await exits.listStockExits(bia, { productId: kaiak.id }))).toEqual(['Kaiak 2026-12-10 personal_use_or_gift']);
+      expect(summary(await exits.listStockExits(bia, { reason: 'personal_use_or_gift' }))).toEqual([
+        'Kaiak 2026-12-10 personal_use_or_gift',
+        'Essencial 2026-11-15 personal_use_or_gift',
       ]);
       expect(summary(await exits.listStockExits(bia, { from: '2026-12-01', to: '2026-12-01' }))).toEqual([
-        'Essencial 2026-12-01 personal_use_or_gift',
+        'Essencial 2026-12-01 damaged_or_lost',
       ]);
     });
   });

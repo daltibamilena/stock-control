@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AccountsPage } from './accounts/AccountsPage'
 import { type Account, accountsApi } from './accounts/api'
 import { useAuth } from './auth/use-auth'
+import { SalesPage } from './inventory/sales/SalesPage'
 import { CustomersPage } from './inventory/customers/CustomersPage'
 import { CatalogListPage } from './catalog/CatalogListPage'
 import { productTypesApi, suppliersApi } from './catalog/api'
@@ -10,7 +11,7 @@ import { PurchasesPage } from './inventory/purchases/PurchasesPage'
 import { StockExitsPage } from './inventory/stock-exits/StockExitsPage'
 import { errorMessage, setActingFor } from './shared/http'
 
-const INVENTORY_PAGES = ['Products', 'Purchases', 'Stock Exits', 'Customers'] as const
+const INVENTORY_PAGES = ['Products', 'Purchases', 'Sales', 'Stock Exits', 'Customers'] as const
 /** Admins also reach every Reseller's inventory, acting for one they choose. */
 const ADMIN_PAGES = ['Accounts', 'Suppliers', 'Product Types', ...INVENTORY_PAGES] as const
 type Page = (typeof ADMIN_PAGES)[number]
@@ -87,6 +88,7 @@ export function HomePage({ account }: { account: Account }) {
         {showInventory && page === 'Products' && <ProductsPage key={resellerId} />}
         {showInventory && page === 'Purchases' && <PurchasesPage key={resellerId} />}
         {showInventory && page === 'Stock Exits' && <StockExitsPage key={resellerId} />}
+        {showInventory && page === 'Sales' && <SalesPage key={resellerId} />}
         {showInventory && page === 'Customers' && <CustomersPage key={resellerId} />}
         {page === 'Accounts' && <AccountsPage me={account} />}
         {page === 'Suppliers' && <CatalogListPage title="Suppliers" noun="Supplier" source={suppliersApi} />}

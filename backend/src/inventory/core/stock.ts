@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { Money } from './money.js';
 
@@ -77,4 +77,45 @@ export async function exitedFromPurchase(em: EntityManager, purchaseId: string):
     [purchaseId],
   );
   return row.exited;
+}
+
+/** Refuses taking `quantity` more than the (locked) Purchase has On Hand. */
+export async function requireOnHand(tx: EntityManager, purchaseId: string, quantity: number): Promise<void> {
+  const onHand = (await purchaseOnHand(tx, [purchaseId])).get(purchaseId) ?? 0;
+  if (quantity > onHand) {
+    throw new ConflictException(
+      onHand === 0 ? 'This Purchase has nothing On Hand' : `This Purchase has only ${onHand} On Hand`,
+    );
+  }
+}
+
+/** One part of an outgoing quantity: units taken from one Purchase. */
+export interface StockPart {
+  purchaseId: string;
+  quantity: number;
+}
+
+/**
+ * The check before stock leaves: locks every Purchase involved, in one fixed
+ * order so overlapping requests can't deadlock, then refuses any part that
+ * doesn't fit its Purchase's On Hand. Throws not found for a Purchase the
+ * owner doesn't have. Returns each Purchase's Product, for callers that must
+ * check it. Call inside a transaction, before writing the Stock Exits.
+ */
+export async function lockAndCheckStock(
+  tx: EntityManager,
+  resellerId: string,
+  parts: StockPart[],
+): Promise<Map<string, string>> {
+  const purchaseIds = parts.map((p) => p.purchaseId);
+  if (new Set(purchaseIds).size !== purchaseIds.length) {
+    throw new BadRequestException('Each Purchase can appear only once');
+  }
+  for (const purchaseId of [...purchaseIds].sort()) await lockOwnedPurchase(tx, resellerId, purchaseId);
+  for (const part of parts) await requireOnHand(tx, part.purchaseId, part.quantity);
+  const rows: { id: string; product_id: string }[] = await tx.query(
+    `SELECT id, product_id FROM purchases WHERE id = ANY($1)`,
+    [purchaseIds],
+  );
+  return new Map(rows.map((r) => [r.id, r.product_id]));
 }

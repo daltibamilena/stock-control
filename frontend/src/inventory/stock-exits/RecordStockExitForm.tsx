@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { Purchase } from '../purchases/api'
-import { EXIT_REASONS, type ExitReason, stockExitsApi } from './api'
+import { STANDALONE_EXIT_REASONS, type ExitReason, stockExitsApi } from './api'
 import { formatDate, formatMoney, today } from '../../shared/format'
 import { errorMessage } from '../../shared/http'
 /**
@@ -13,7 +13,7 @@ export function RecordStockExitForm({ purchases, onRecorded }: { purchases: Purc
   const available = purchases.filter((p) => p.onHand > 0)
   const [quantities, setQuantities] = useState<Record<string, string>>({})
   const [exitedOn, setExitedOn] = useState(today())
-  const [reason, setReason] = useState<ExitReason>('sold')
+  const [reason, setReason] = useState<ExitReason>('personal_use_or_gift')
   const [error, setError] = useState<string | null>(null)
 
   const parts = available
@@ -84,7 +84,7 @@ export function RecordStockExitForm({ purchases, onRecorded }: { purchases: Purc
         <label>
           Exit Reason
           <select value={reason} onChange={(e) => setReason(e.target.value as ExitReason)}>
-            {Object.entries(EXIT_REASONS).map(([value, label]) => (
+            {Object.entries(STANDALONE_EXIT_REASONS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>

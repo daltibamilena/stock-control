@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { type Product, productsApi } from '../products/api'
-import { EXIT_REASONS, type ExitReason, type StockExit, type StockExitFilter, stockExitsApi } from './api'
+import { EXIT_REASONS, STANDALONE_EXIT_REASONS, type ExitReason, type StockExit, type StockExitFilter, stockExitsApi } from './api'
 import { formatDate, formatMoney } from '../../shared/format'
 import { errorMessage } from '../../shared/http'
 
@@ -94,12 +94,22 @@ export function StockExitsPage() {
                   {formatDate(e.purchase.purchasedOn)} · {formatMoney(e.purchase.unitCost)} each
                 </td>
                 <td className="actions">
-                  <button className="link" onClick={() => setEditing(e)}>
-                    Edit
-                  </button>
-                  <button className="link danger" onClick={() => void onDelete(e)}>
-                    Delete
-                  </button>
+                  {e.sale ? (
+                    // A Sale owns its Stock Exits: they change through the Sale.
+                    <small>Part of a Sale</small>
+                  ) : e.reason === 'sold' ? (
+                    // Sold before Sales existed; these become Sales in a later step.
+                    <small>Sold before Sales</small>
+                  ) : (
+                    <>
+                      <button className="link" onClick={() => setEditing(e)}>
+                        Edit
+                      </button>
+                      <button className="link danger" onClick={() => void onDelete(e)}>
+                        Delete
+                      </button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}
@@ -153,7 +163,7 @@ function EditStockExitForm({ exit, onDone, onCancel }: { exit: StockExit; onDone
         <label>
           Exit Reason
           <select value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value as ExitReason })}>
-            {Object.entries(EXIT_REASONS).map(([value, label]) => (
+            {Object.entries(STANDALONE_EXIT_REASONS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>

@@ -39,7 +39,7 @@ describe('Correcting Stock Exits', () => {
       unitCost: '20.00',
       suggestedPrice: '39.90',
     });
-    exit = await exits.recordStockExit(bia, { purchaseId: purchase.id, quantity: 4, exitedOn: '2026-12-01', reason: 'sold' });
+    exit = await exits.recordStockExit(bia, { purchaseId: purchase.id, quantity: 4, exitedOn: '2026-12-01', reason: 'personal_use_or_gift' });
   });
   afterAll(() => app.close());
 
@@ -77,7 +77,7 @@ describe('Correcting Stock Exits', () => {
       // 6 On Hand: raising this exit by 5 and taking 5 more at once can't both fit.
       const results = await Promise.allSettled([
         exits.updateStockExit(bia, exit.id, { quantity: 9 }),
-        exits.recordStockExit(bia, { purchaseId: purchase.id, quantity: 5, exitedOn: '2026-12-02', reason: 'sold' }),
+        exits.recordStockExit(bia, { purchaseId: purchase.id, quantity: 5, exitedOn: '2026-12-02', reason: 'personal_use_or_gift' }),
       ]);
 
       expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);

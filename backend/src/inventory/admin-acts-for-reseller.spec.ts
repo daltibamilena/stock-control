@@ -50,7 +50,7 @@ describe('An Admin acting for a Reseller', () => {
     expect((await purchases.listPurchases(forBia)).map((p) => p.unitCost)).toEqual(['18.00']);
 
     // Stock Exits, single and split
-    const exit = await exits.recordStockExit(forBia, { purchaseId: purchase.id, quantity: 2, exitedOn: '2026-12-01', reason: 'sold' });
+    const exit = await exits.recordStockExit(forBia, { purchaseId: purchase.id, quantity: 2, exitedOn: '2026-12-01', reason: 'personal_use_or_gift' });
     await exits.recordSplitStockExit(forBia, {
       exitedOn: '2026-12-02',
       reason: 'damaged_or_lost',

@@ -130,11 +130,11 @@ describe('Stock Exits over HTTP', () => {
     request(app.getHttpServer()).post('/api/stock-exits').set('Origin', TEST_WEB_ORIGIN).set('Cookie', cookie).send(body);
 
   it('records an exit, refuses overdrawing with 409, and filters the list', async () => {
-    await record({ purchaseId, quantity: 2, exitedOn: '2026-12-01', reason: 'sold' }).expect(201);
-    await record({ purchaseId, quantity: 2, exitedOn: '2026-12-01', reason: 'sold' }).expect(409);
+    await record({ purchaseId, quantity: 2, exitedOn: '2026-12-01', reason: 'personal_use_or_gift' }).expect(201);
+    await record({ purchaseId, quantity: 2, exitedOn: '2026-12-01', reason: 'personal_use_or_gift' }).expect(409);
     await record({ purchaseId, quantity: 1, exitedOn: '2026-12-01', reason: 'stolen' }).expect(400);
 
-    const sold = await request(app.getHttpServer()).get('/api/stock-exits?reason=sold').set('Cookie', cookie).expect(200);
+    const sold = await request(app.getHttpServer()).get('/api/stock-exits?reason=personal_use_or_gift').set('Cookie', cookie).expect(200);
     expect(sold.body).toHaveLength(1);
     await request(app.getHttpServer()).get('/api/stock-exits?from=yesterday').set('Cookie', cookie).expect(400);
   });

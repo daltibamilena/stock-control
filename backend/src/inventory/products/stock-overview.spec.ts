@@ -50,7 +50,7 @@ describe('Stock overview and Product search', () => {
     });
     await app
       .get(StockExitsService)
-      .recordStockExit(bia, { purchaseId: first.id, quantity: 3, exitedOn: '2026-12-02', reason: 'sold' });
+      .recordStockExit(bia, { purchaseId: first.id, quantity: 3, exitedOn: '2026-12-02', reason: 'personal_use_or_gift' });
 
     const batom = await products.createProduct(bia, { name: 'Batom 50%', productCode: 'B-1', supplierId: ids.avon, productTypeId: ids.makeup });
     // 3 × 0.10 = 0.30: sums of cents must stay exact.

@@ -49,7 +49,7 @@ describe('Disabling and deleting Products', () => {
 
       await app
         .get(StockExitsService)
-        .recordStockExit(bia, { purchaseId: purchase.id, quantity: 5, exitedOn: '2026-12-01', reason: 'sold' });
+        .recordStockExit(bia, { purchaseId: purchase.id, quantity: 5, exitedOn: '2026-12-01', reason: 'personal_use_or_gift' });
 
       expect((await products.getProduct(bia, essencial.id)).onHand).toBe(0);
     });

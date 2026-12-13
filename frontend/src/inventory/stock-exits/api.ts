@@ -8,6 +8,11 @@ export const EXIT_REASONS = {
 } as const
 export type ExitReason = keyof typeof EXIT_REASONS
 
+/** Sold is set only by a Sale (ADR 0002), so a Stock Exit on its own picks from the rest. */
+export const STANDALONE_EXIT_REASONS = Object.fromEntries(
+  Object.entries(EXIT_REASONS).filter(([reason]) => reason !== 'sold'),
+) as Record<Exclude<ExitReason, 'sold'>, string>
+
 export interface StockExit {
   id: string
   product: { id: string; name: string }
@@ -15,6 +20,8 @@ export interface StockExit {
   quantity: number
   exitedOn: string
   reason: ExitReason
+  /** The Sale it belongs to; such an exit changes only through its Sale. */
+  sale: { id: string } | null
 }
 
 export interface NewStockExit {
@@ -22,6 +29,8 @@ export interface NewStockExit {
   quantity: number
   exitedOn: string
   reason: ExitReason
+  /** The Sale it belongs to; such an exit changes only through its Sale. */
+  sale: { id: string } | null
 }
 
 export interface StockExitFilter {

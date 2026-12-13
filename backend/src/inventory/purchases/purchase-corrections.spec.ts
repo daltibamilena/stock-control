@@ -45,7 +45,7 @@ describe('Correcting Purchases', () => {
   afterAll(() => app.close());
 
   const takeOut = (quantity: number) =>
-    exits.recordStockExit(bia, { purchaseId: purchase.id, quantity, exitedOn: '2026-12-01', reason: 'sold' });
+    exits.recordStockExit(bia, { purchaseId: purchase.id, quantity, exitedOn: '2026-12-01', reason: 'personal_use_or_gift' });
 
   describe('editing', () => {
     it('changes the date, Unit Cost and Suggested Price at any time', async () => {
