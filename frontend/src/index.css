@@ -48,3 +48,10 @@ tr.muted td { color: #8c959f; }
 td.actions { text-align: right; white-space: nowrap; }
 td.actions button.link { margin-left: 0.9rem; }
 small { font-weight: 400; color: #57606a; }
+.tabs { display: flex; gap: 0.25rem; margin-right: auto; margin-left: 2rem; }
+button.tab { background: none; color: #57606a; font-weight: 500; padding: 0.35rem 0.8rem; }
+button.tab.active { background: #eef1f4; color: #1f2328; }
+button.link.danger { color: #b42318; }
+form.inline { display: flex; gap: 0.5rem; }
+form.inline input { padding: 0.3rem 0.5rem; }
+form.inline button { padding: 0.3rem 0.8rem; }

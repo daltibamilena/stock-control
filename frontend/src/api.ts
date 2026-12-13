@@ -8,6 +8,10 @@ export interface Account {
   disabled: boolean
 }
 
+export function errorMessage(err: unknown): string {
+  return err instanceof ApiError ? err.message : 'Something went wrong. Try again.'
+}
+
 export class ApiError extends Error {
   readonly status: number
 
@@ -42,6 +46,12 @@ export interface NewAccount {
 
 export type AccountChanges = Partial<Pick<NewAccount, 'email' | 'name' | 'password'>>
 
+export interface Supplier {
+  id: string
+  name: string
+  disabled: boolean
+}
+
 export const api = {
   me: () => request<Account>('GET', '/auth/me'),
   login: (email: string, password: string) =>
@@ -54,4 +64,11 @@ export const api = {
     request<Account>('PATCH', `/accounts/${id}`, changes),
   disableReseller: (id: string) => request<Account>('POST', `/accounts/${id}/disable`),
   enableReseller: (id: string) => request<Account>('POST', `/accounts/${id}/enable`),
+
+  listSuppliers: () => request<Supplier[]>('GET', '/suppliers'),
+  createSupplier: (name: string) => request<Supplier>('POST', '/suppliers', { name }),
+  renameSupplier: (id: string, name: string) => request<Supplier>('PATCH', `/suppliers/${id}`, { name }),
+  disableSupplier: (id: string) => request<Supplier>('POST', `/suppliers/${id}/disable`),
+  enableSupplier: (id: string) => request<Supplier>('POST', `/suppliers/${id}/enable`),
+  deleteSupplier: (id: string) => request<void>('DELETE', `/suppliers/${id}`),
 }

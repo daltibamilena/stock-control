@@ -6,7 +6,8 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { PasswordHasher, SessionService } from '@nestjs/authentication';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource } from 'typeorm';
+import { isPostgresError, UNIQUE_VIOLATION } from '../database/postgres-errors.js';
 import { requirePermission } from '../access/access.js';
 import { AccountEntity, toAccount, type Account, type Role } from './account.entity.js';
 
@@ -21,8 +22,6 @@ export interface AccountChanges {
   name?: string;
   password?: string;
 }
-
-const UNIQUE_VIOLATION = '23505';
 
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -110,7 +109,7 @@ export class AccountsService {
     try {
       return await this.repo.save(row);
     } catch (err) {
-      if (err instanceof QueryFailedError && (err.driverError as { code?: string }).code === UNIQUE_VIOLATION) {
+      if (isPostgresError(err, UNIQUE_VIOLATION)) {
         throw new ConflictException('An account with this email already exists');
       }
       throw err;

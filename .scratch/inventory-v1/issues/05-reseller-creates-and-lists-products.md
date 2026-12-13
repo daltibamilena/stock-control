@@ -13,3 +13,4 @@
 - [ ] A Reseller lists only their own Products.
 - [ ] Reading or editing another Reseller's Product behaves as not found.
 - [ ] An Admin cannot create a Product for themselves.
+- [ ] Deleting a Supplier or Product Type that a Product uses is refused with a 409 suggesting Disable (ticket 03 relies on the foreign key for this).
