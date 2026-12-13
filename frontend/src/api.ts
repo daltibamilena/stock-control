@@ -26,15 +26,32 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   })
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as { message?: unknown } | null
-    const message = typeof data?.message === 'string' ? data.message : res.statusText
+    const raw = data?.message
+    const message = Array.isArray(raw) ? raw.join('. ') : typeof raw === 'string' ? raw : res.statusText
     throw new ApiError(res.status, message)
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T)
 }
+
+export interface NewAccount {
+  email: string
+  name: string
+  password: string
+  role: Role
+}
+
+export type AccountChanges = Partial<Pick<NewAccount, 'email' | 'name' | 'password'>>
 
 export const api = {
   me: () => request<Account>('GET', '/auth/me'),
   login: (email: string, password: string) =>
     request<Account>('POST', '/auth/login', { email, password }),
   logout: () => request<void>('POST', '/auth/logout'),
+
+  listAccounts: () => request<Account[]>('GET', '/accounts'),
+  createAccount: (input: NewAccount) => request<Account>('POST', '/accounts', input),
+  updateAccount: (id: string, changes: AccountChanges) =>
+    request<Account>('PATCH', `/accounts/${id}`, changes),
+  disableReseller: (id: string) => request<Account>('POST', `/accounts/${id}/disable`),
+  enableReseller: (id: string) => request<Account>('POST', `/accounts/${id}/enable`),
 }

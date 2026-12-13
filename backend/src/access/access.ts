@@ -1,0 +1,24 @@
+import { ForbiddenException } from '@nestjs/common';
+import type { Account, Role } from '../accounts/account.entity.js';
+
+/**
+ * Every role check goes through here, so configurable roles can later
+ * replace this table without touching the modules.
+ */
+export type Permission = 'accounts.manage';
+
+const PERMISSIONS: Record<Role, readonly Permission[]> = {
+  admin: ['accounts.manage'],
+  reseller: [],
+};
+
+export function can(actor: Account, permission: Permission): boolean {
+  return PERMISSIONS[actor.role].includes(permission);
+}
+
+/** Throws 403 unless the actor has the permission. */
+export function requirePermission(actor: Account, permission: Permission): void {
+  if (!can(actor, permission)) {
+    throw new ForbiddenException('You are not allowed to do this');
+  }
+}

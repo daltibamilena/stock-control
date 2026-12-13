@@ -1,3 +1,4 @@
+import { AccountsPage } from './AccountsPage'
 import type { Account } from './api'
 import { useAuth } from './use-auth'
 
@@ -15,7 +16,7 @@ export function HomePage({ account }: { account: Account }) {
         </span>
       </header>
       <main className="page">
-        <p className="empty">Nothing here yet.</p>
+        {account.role === 'admin' ? <AccountsPage me={account} /> : <p className="empty">Nothing here yet.</p>}
       </main>
     </>
   )

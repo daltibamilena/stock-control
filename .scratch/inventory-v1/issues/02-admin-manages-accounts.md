@@ -4,11 +4,11 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] An Admin can create a Reseller account and an Admin account.
-- [ ] An Admin can list all accounts with their role and whether they are Disabled.
-- [ ] An Admin can edit an account's name and login details.
-- [ ] Disabling a Reseller refuses new logins and rejects existing sessions; re-enabling restores access, with all data intact.
-- [ ] A Reseller calling any account operation is refused.
-- [ ] Role checks go through one place, ready for configurable roles later.
+- [x] An Admin can create a Reseller account and an Admin account.
+- [x] An Admin can list all accounts with their role and whether they are Disabled.
+- [x] An Admin can edit an account's name and login details.
+- [x] Disabling a Reseller refuses new logins and rejects existing sessions; re-enabling restores access, with all data intact.
+- [x] A Reseller calling any account operation is refused.
+- [x] Role checks go through one place, ready for configurable roles later.
