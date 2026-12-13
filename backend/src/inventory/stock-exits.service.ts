@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { Account } from '../accounts/account.entity.js';
@@ -13,6 +13,9 @@ export interface NewStockExit {
   exitedOn: string;
   reason: ExitReason;
 }
+
+/** What can change on a Stock Exit. The Purchase it came from can't. */
+export type StockExitChanges = Partial<Pick<NewStockExit, 'quantity' | 'exitedOn' | 'reason'>>;
 
 export interface StockExitFilter {
   productId?: string;
@@ -41,6 +44,47 @@ export class StockExitsService {
       const [exit] = await this.load(tx, { resellerId, ids: [id] });
       return exit;
     });
+  }
+
+  /**
+   * Corrects a Stock Exit. A new quantity can't exceed what its Purchase has
+   * On Hand plus what this exit already took, checked under the Purchase lock.
+   */
+  async updateStockExit(actor: Account, id: string, changes: StockExitChanges): Promise<StockExit> {
+    const resellerId = inventoryOwner(actor);
+    return this.db.transaction(async (tx) => {
+      const current = await this.lockOwnedExit(tx, resellerId, id);
+      if (changes.quantity !== undefined && changes.quantity > current.quantity) {
+        await requireOnHand(tx, current.purchaseId, changes.quantity - current.quantity);
+      }
+      await tx.getRepository(StockExitEntity).update({ id }, changes);
+      const [exit] = await this.load(tx, { resellerId, ids: [id] });
+      return exit;
+    });
+  }
+
+  /** Deletes a Stock Exit; its units are back On Hand on its Purchase. */
+  async deleteStockExit(actor: Account, id: string): Promise<void> {
+    const resellerId = inventoryOwner(actor);
+    await this.db.transaction(async (tx) => {
+      await this.lockOwnedExit(tx, resellerId, id);
+      await tx.getRepository(StockExitEntity).delete({ id });
+    });
+  }
+
+  /** The owner's Stock Exit, read after locking its Purchase; otherwise not found. */
+  private async lockOwnedExit(tx: EntityManager, resellerId: string, id: string): Promise<StockExitEntity> {
+    const repo = tx.getRepository(StockExitEntity);
+    const found = await repo.findOneBy({ id });
+    if (!found) throw new NotFoundException('Stock Exit not found');
+    // Throws not found for another Reseller's Purchase, so their exits stay hidden.
+    await lockOwnedPurchase(tx, resellerId, found.purchaseId).catch((err: unknown) => {
+      throw err instanceof NotFoundException ? new NotFoundException('Stock Exit not found') : err;
+    });
+    // Re-read under the lock: another request may have changed or deleted it meanwhile.
+    const current = await repo.findOneBy({ id });
+    if (!current) throw new NotFoundException('Stock Exit not found');
+    return current;
   }
 
   /** The owner's Stock Exits, newest first, optionally filtered. */
@@ -77,7 +121,7 @@ export class StockExitsService {
   }
 }
 
-/** Refuses taking more than the (locked) Purchase has On Hand. */
+/** Refuses taking `quantity` more than the (locked) Purchase has On Hand. */
 async function requireOnHand(tx: EntityManager, purchaseId: string, quantity: number): Promise<void> {
   const onHand = (await purchaseOnHand(tx, [purchaseId])).get(purchaseId) ?? 0;
   if (quantity > onHand) {

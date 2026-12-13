@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { z } from 'zod';
 import type { Account } from '../accounts/account.entity.js';
@@ -11,6 +11,8 @@ const StockExitBody = z.object({
   exitedOn: z.iso.date(),
   reason: z.enum(EXIT_REASONS),
 });
+
+const StockExitChangesBody = StockExitBody.omit({ purchaseId: true }).partial().strict();
 
 const ListQuery = z.object({
   productId: z.uuid().optional(),
@@ -26,6 +28,21 @@ export class StockExitsController {
   @Get()
   list(@CurrentUser() actor: Account, @Query({ schema: ListQuery }) query: z.infer<typeof ListQuery>): Promise<StockExit[]> {
     return this.exits.listStockExits(actor, query);
+  }
+
+  @Patch(':id')
+  update(
+    @CurrentUser() actor: Account,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: StockExitChangesBody }) body: z.infer<typeof StockExitChangesBody>,
+  ): Promise<StockExit> {
+    return this.exits.updateStockExit(actor, id, body);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  delete(@CurrentUser() actor: Account, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.exits.deleteStockExit(actor, id);
   }
 
   @Post()

@@ -171,4 +171,7 @@ export const api = {
     return request<StockExit[]>('GET', `/stock-exits${query.size ? `?${query}` : ''}`)
   },
   recordStockExit: (input: NewStockExit) => request<StockExit>('POST', '/stock-exits', input),
+  updateStockExit: (id: string, changes: Partial<Omit<NewStockExit, 'purchaseId'>>) =>
+    request<StockExit>('PATCH', `/stock-exits/${id}`, changes),
+  deleteStockExit: (id: string) => request<void>('DELETE', `/stock-exits/${id}`),
 }

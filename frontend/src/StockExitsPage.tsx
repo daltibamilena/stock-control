@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage, EXIT_REASONS, type ExitReason, type Product, type StockExit, type StockExitFilter } from './api'
 import { formatDate, formatMoney } from './format'
 
@@ -8,13 +8,26 @@ export function StockExitsPage() {
   const [products, setProducts] = useState<Product[]>([])
   const [filter, setFilter] = useState<StockExitFilter>({})
   const [error, setError] = useState<string | null>(null)
+  const [editing, setEditing] = useState<StockExit | null>(null)
+
+  const reload = () => api.listStockExits(filter).then(setExits, (err) => setError(errorMessage(err)))
+
+  async function onDelete(exit: StockExit) {
+    if (!confirm(`Delete this Stock Exit of ${exit.quantity}? The units go back On Hand.`)) return
+    setError(null)
+    try {
+      await api.deleteStockExit(exit.id)
+      await reload()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
 
   useEffect(() => {
     api.listProducts().then(setProducts, (err) => setError(errorMessage(err)))
   }, [])
-  useEffect(() => {
-    api.listStockExits(filter).then(setExits, (err) => setError(errorMessage(err)))
-  }, [filter])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the filter changes
+  useEffect(() => void reload(), [filter])
 
   return (
     <section className="stack">
@@ -65,6 +78,7 @@ export function StockExitsPage() {
               <th className="num">Quantity</th>
               <th>Exit Reason</th>
               <th>From Purchase</th>
+              <th aria-label="Actions" />
             </tr>
           </thead>
           <tbody>
@@ -77,11 +91,79 @@ export function StockExitsPage() {
                 <td>
                   {formatDate(e.purchase.purchasedOn)} · {formatMoney(e.purchase.unitCost)} each
                 </td>
+                <td className="actions">
+                  <button className="link" onClick={() => setEditing(e)}>
+                    Edit
+                  </button>
+                  <button className="link danger" onClick={() => void onDelete(e)}>
+                    Delete
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      {editing && (
+        <EditStockExitForm
+          key={editing.id}
+          exit={editing}
+          onDone={() => {
+            setEditing(null)
+            void reload()
+          }}
+          onCancel={() => setEditing(null)}
+        />
+      )}
     </section>
+  )
+}
+
+/** The Purchase an exit came from can't change; its quantity, date and Exit Reason can. */
+function EditStockExitForm({ exit, onDone, onCancel }: { exit: StockExit; onDone: () => void; onCancel: () => void }) {
+  const [form, setForm] = useState({ quantity: String(exit.quantity), exitedOn: exit.exitedOn, reason: exit.reason })
+  const [error, setError] = useState<string | null>(null)
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    try {
+      await api.updateStockExit(exit.id, { ...form, quantity: Number(form.quantity) })
+      onDone()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  return (
+    <form className="panel" onSubmit={onSubmit}>
+      <h3>
+        Edit the Stock Exit of {exit.product.name} on {formatDate(exit.exitedOn)}
+      </h3>
+      <div className="row">
+        <label>
+          Quantity
+          <input type="number" min={1} step={1} required value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
+        </label>
+        <label>
+          Date
+          <input type="date" required value={form.exitedOn} onChange={(e) => setForm({ ...form, exitedOn: e.target.value })} />
+        </label>
+        <label>
+          Exit Reason
+          <select value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value as ExitReason })}>
+            {Object.entries(EXIT_REASONS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit">Save</button>
+        <button type="button" className="secondary" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+    </form>
   )
 }
