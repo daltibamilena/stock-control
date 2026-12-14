@@ -59,6 +59,7 @@ describe('Recording a Sale', () => {
     expect(sale).toEqual({
       id: expect.any(String),
       soldOn: '2026-12-05',
+      customer: null,
       itemCount: 3,
       total: '135.00',
       lines: [

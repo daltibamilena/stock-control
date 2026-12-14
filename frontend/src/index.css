@@ -75,3 +75,4 @@ label.inline { flex-direction: row; align-items: center; gap: 0.4rem; }
 .acting-for { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; padding: 0.6rem 0.9rem; background: #fff8e1; border: 1px solid #f0d58a; border-radius: 8px; }
 .sale-line { display: grid; gap: 0.5rem; padding-bottom: 0.75rem; border-bottom: 1px dashed #d8dde3; }
 .sale-total { margin: 0; align-self: center; }
+.inline-create { display: flex; gap: 0.4rem; align-items: center; }

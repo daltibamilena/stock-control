@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { PositiveMoney } from '../core/money.js';
 import { CurrentInventoryActor, type InventoryActor } from '../core/owner.js';
@@ -7,6 +7,7 @@ import { SalesService } from './sales.service.js';
 
 const SaleBody = z.strictObject({
   soldOn: z.iso.date(),
+  customerId: z.uuid().nullable().optional(),
   lines: z
     .array(
       z.strictObject({
@@ -22,13 +23,15 @@ const SaleBody = z.strictObject({
     .max(100),
 });
 
+const ListQuery = z.object({ customerId: z.uuid().optional() });
+
 @Controller('sales')
 export class SalesController {
   constructor(private readonly sales: SalesService) {}
 
   @Get()
-  list(@CurrentInventoryActor() actor: InventoryActor): Promise<Sale[]> {
-    return this.sales.listSales(actor);
+  list(@CurrentInventoryActor() actor: InventoryActor, @Query({ schema: ListQuery }) query: z.infer<typeof ListQuery>): Promise<Sale[]> {
+    return this.sales.listSales(actor, query);
   }
 
   @Get(':id')

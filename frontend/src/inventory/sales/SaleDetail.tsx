@@ -20,7 +20,10 @@ export function SaleDetail({ saleId, onBack }: { saleId: string; onBack: () => v
       {error && <p className="error" role="alert">{error}</p>}
       {sale && (
         <>
-          <h2>Sale of {formatDate(sale.soldOn)}</h2>
+          <h2>
+            Sale of {formatDate(sale.soldOn)}
+            {sale.customer && <> to {sale.customer.name}</>}
+          </h2>
           <div className="stats">
             <div>
               <span>Items</span>

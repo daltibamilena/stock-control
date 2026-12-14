@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { formatDate, formatMoney, today } from '../../shared/format'
 import { errorMessage } from '../../shared/http'
+import { customersApi, type Customer } from '../customers/api'
 import { productsApi, type Product } from '../products/api'
 import { purchasesApi, type Purchase } from '../purchases/api'
 import { salesApi } from './api'
@@ -35,11 +36,33 @@ export function RecordSaleForm({ onRecorded }: { onRecorded: () => void }) {
   const [products, setProducts] = useState<Product[]>([])
   const [lines, setLines] = useState<DraftLine[]>([emptyLine()])
   const [soldOn, setSoldOn] = useState(today())
+  const [customers, setCustomers] = useState<Customer[]>([])
+  const [customerId, setCustomerId] = useState('')
+  const [newCustomerName, setNewCustomerName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const loadProducts = () =>
     productsApi.list().then((all) => setProducts(all.filter((p) => p.onHand > 0)), (err) => setError(errorMessage(err)))
-  useEffect(() => void loadProducts(), [])
+  useEffect(() => {
+    void loadProducts()
+    // Only active Customers can be chosen.
+    customersApi.list().then(setCustomers, (err) => setError(errorMessage(err)))
+  }, [])
+
+  /** Creates a Customer by name without leaving the Sale; phone and notes can be added later. */
+  async function createCustomer() {
+    const name = newCustomerName?.trim()
+    if (!name) return
+    setError(null)
+    try {
+      const created = await customersApi.create({ name })
+      setCustomers((all) => [...all, created].sort((a, b) => a.name.localeCompare(b.name)))
+      setCustomerId(created.id)
+      setNewCustomerName(null)
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
 
   const update = (key: number, change: Partial<DraftLine>) =>
     setLines((all) => all.map((l) => (l.key === key ? { ...l, ...change } : l)))
@@ -77,6 +100,7 @@ export function RecordSaleForm({ onRecorded }: { onRecorded: () => void }) {
     try {
       await salesApi.record({
         soldOn,
+        customerId: customerId || null,
         lines: chosen.map((l) => ({
           productId: l.productId,
           salePrice: centsToMoney(toCents(l.salePrice)!),
@@ -86,6 +110,7 @@ export function RecordSaleForm({ onRecorded }: { onRecorded: () => void }) {
         })),
       })
       setLines([emptyLine()])
+      setCustomerId('')
       onRecorded()
       void loadProducts()
     } catch (err) {
@@ -175,6 +200,45 @@ export function RecordSaleForm({ onRecorded }: { onRecorded: () => void }) {
                 Add another Product
               </button>
             )}
+            <label>
+              Customer <small>(optional)</small>
+              {newCustomerName === null ? (
+                <select
+                  value={customerId}
+                  onChange={(e) => (e.target.value === 'new' ? setNewCustomerName('') : setCustomerId(e.target.value))}
+                >
+                  <option value="">No Customer</option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                      {c.phone ? ` · ${c.phone}` : ''}
+                    </option>
+                  ))}
+                  <option value="new">+ New Customer…</option>
+                </select>
+              ) : (
+                <span className="inline-create">
+                  <input
+                    autoFocus
+                    placeholder="Name"
+                    value={newCustomerName}
+                    onChange={(e) => setNewCustomerName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        void createCustomer()
+                      }
+                    }}
+                  />
+                  <button type="button" className="secondary" onClick={() => void createCustomer()}>
+                    Add
+                  </button>
+                  <button type="button" className="link" onClick={() => setNewCustomerName(null)}>
+                    Cancel
+                  </button>
+                </span>
+              )}
+            </label>
             <label>
               Date
               <input type="date" required value={soldOn} onChange={(e) => setSoldOn(e.target.value)} />

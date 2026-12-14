@@ -15,6 +15,11 @@ export class SaleEntity {
   @Column({ name: 'sold_on', type: 'date' })
   soldOn: string;
 
+  /** Optional: quick sales may have no named buyer. */
+  @Index()
+  @Column({ name: 'customer_id', type: 'uuid', nullable: true })
+  customerId: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 }
@@ -50,6 +55,7 @@ export interface SaleLine {
 export interface Sale {
   id: string;
   soldOn: string;
+  customer: { id: string; name: string } | null;
   lines: SaleLine[];
   /** Units over all lines. */
   itemCount: number;

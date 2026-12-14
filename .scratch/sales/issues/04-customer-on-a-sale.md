@@ -4,10 +4,10 @@
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A Sale can have an optional Customer; only the Reseller's own active Customers can be chosen.
-- [ ] The Sale form can create a Customer by name without leaving the Sale.
-- [ ] The Sales list shows each Sale's Customer and can be filtered by Customer.
-- [ ] Deleting a Customer who has Sales is refused with a message suggesting Disable.
-- [ ] Choosing another Reseller's Customer is refused as not found.
+- [x] A Sale can have an optional Customer; only the Reseller's own active Customers can be chosen.
+- [x] The Sale form can create a Customer by name without leaving the Sale.
+- [x] The Sales list shows each Sale's Customer and can be filtered by Customer.
+- [x] Deleting a Customer who has Sales is refused with a message suggesting Disable.
+- [x] Choosing another Reseller's Customer is refused as not found.

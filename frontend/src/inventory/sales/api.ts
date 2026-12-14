@@ -14,6 +14,7 @@ export interface SaleLine {
 export interface Sale {
   id: string
   soldOn: string
+  customer: { id: string; name: string } | null
   lines: SaleLine[]
   itemCount: number
   /** Null when a line's price is missing. */
@@ -22,11 +23,12 @@ export interface Sale {
 
 export interface NewSale {
   soldOn: string
+  customerId?: string | null
   lines: { productId: string; salePrice: Money; parts: { purchaseId: string; quantity: number }[] }[]
 }
 
 export const salesApi = {
-  list: () => request<Sale[]>('GET', '/sales'),
+  list: (customerId?: string) => request<Sale[]>('GET', customerId ? `/sales?customerId=${customerId}` : '/sales'),
   get: (id: string) => request<Sale>('GET', `/sales/${id}`),
   record: (input: NewSale) => request<Sale>('POST', '/sales', input),
 }
