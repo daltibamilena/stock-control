@@ -31,4 +31,6 @@ export const salesApi = {
   list: (customerId?: string) => request<Sale[]>('GET', customerId ? `/sales?customerId=${customerId}` : '/sales'),
   get: (id: string) => request<Sale>('GET', `/sales/${id}`),
   record: (input: NewSale) => request<Sale>('POST', '/sales', input),
+  update: (id: string, input: NewSale) => request<Sale>('PUT', `/sales/${id}`, input),
+  delete: (id: string) => request<void>('DELETE', `/sales/${id}`),
 }

@@ -2,15 +2,42 @@ import { useEffect, useState } from 'react'
 import { formatDate, formatMoney } from '../../shared/format'
 import { errorMessage } from '../../shared/http'
 import { salesApi, type Sale } from './api'
+import { SaleForm } from './SaleForm'
 
 /** One Sale: its lines and the Purchases their units came from. */
 export function SaleDetail({ saleId, onBack }: { saleId: string; onBack: () => void }) {
   const [sale, setSale] = useState<Sale | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
 
-  useEffect(() => {
-    salesApi.get(saleId).then(setSale, (err) => setError(errorMessage(err)))
-  }, [saleId])
+  const load = () => salesApi.get(saleId).then(setSale, (err) => setError(errorMessage(err)))
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the Sale changes
+  useEffect(() => void load(), [saleId])
+
+  async function onDelete() {
+    if (!confirm('Delete this Sale? Its units go back On Hand.')) return
+    try {
+      await salesApi.delete(saleId)
+      onBack()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  if (sale && editing) {
+    return (
+      <section className="stack">
+        <SaleForm
+          sale={sale}
+          onSaved={() => {
+            setEditing(false)
+            void load()
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      </section>
+    )
+  }
 
   return (
     <section className="stack">
@@ -24,6 +51,14 @@ export function SaleDetail({ saleId, onBack }: { saleId: string; onBack: () => v
             Sale of {formatDate(sale.soldOn)}
             {sale.customer && <> to {sale.customer.name}</>}
           </h2>
+          <div className="row">
+            <button className="secondary" onClick={() => setEditing(true)}>
+              Edit
+            </button>
+            <button className="link danger" onClick={() => void onDelete()}>
+              Delete
+            </button>
+          </div>
           <div className="stats">
             <div>
               <span>Items</span>

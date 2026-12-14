@@ -4,7 +4,7 @@ import { errorMessage } from '../../shared/http'
 import { customersApi, type Customer } from '../customers/api'
 import { productsApi, type Product } from '../products/api'
 import { purchasesApi, type Purchase } from '../purchases/api'
-import { salesApi } from './api'
+import { salesApi, type Sale } from './api'
 
 /** A line being filled in: one Product, its price, and how many units leave from each Purchase. */
 interface DraftLine {
@@ -27,26 +27,78 @@ const centsToMoney = (cents: number) => `${Math.floor(cents / 100)}.${String(cen
 
 const unitsOf = (line: DraftLine) => Object.values(line.quantities).reduce((sum, q) => sum + (Number(q) || 0), 0)
 
+/** Units this Sale already holds, by Purchase and by Product: they count as On Hand while editing it. */
+function heldBy(sale?: Sale) {
+  const byPurchase = new Map<string, number>()
+  const byProduct = new Map<string, number>()
+  for (const line of sale?.lines ?? []) {
+    byProduct.set(line.product.id, line.quantity)
+    for (const part of line.parts) byPurchase.set(part.purchase.id, part.quantity)
+  }
+  return { byPurchase, byProduct }
+}
+
 /**
- * Records a Sale: one line per Product, each taking units from the Purchases
+ * Records a Sale, or with `sale` corrects it as a whole: one line per Product, each taking units from the Purchases
  * the Reseller picks (ADR 0001), at one Sale Price per unit that starts at
  * the Product's Suggested Price. Saved all or nothing.
  */
-export function RecordSaleForm({ onRecorded }: { onRecorded: () => void }) {
+export function SaleForm({ sale, onSaved, onCancel }: { sale?: Sale; onSaved: () => void; onCancel?: () => void }) {
+  const [held] = useState(() => heldBy(sale))
   const [products, setProducts] = useState<Product[]>([])
-  const [lines, setLines] = useState<DraftLine[]>([emptyLine()])
-  const [soldOn, setSoldOn] = useState(today())
+  const [lines, setLines] = useState<DraftLine[]>(() =>
+    sale
+      ? sale.lines.map((l) => ({
+          key: nextKey++,
+          productId: l.product.id,
+          salePrice: l.salePrice?.replace('.', ',') ?? '',
+          purchases: [],
+          quantities: Object.fromEntries(l.parts.map((p) => [p.purchase.id, String(p.quantity)])),
+        }))
+      : [emptyLine()],
+  )
+  const [soldOn, setSoldOn] = useState(sale?.soldOn ?? today())
   const [customers, setCustomers] = useState<Customer[]>([])
-  const [customerId, setCustomerId] = useState('')
+  const [customerId, setCustomerId] = useState(sale?.customer?.id ?? '')
   const [newCustomerName, setNewCustomerName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const update = (key: number, change: Partial<DraftLine>) =>
+    setLines((all) => all.map((l) => (l.key === key ? { ...l, ...change } : l)))
   const loadProducts = () =>
-    productsApi.list().then((all) => setProducts(all.filter((p) => p.onHand > 0)), (err) => setError(errorMessage(err)))
+    productsApi.list().then(
+      (all) =>
+        setProducts(
+          all
+            .map((p) => ({ ...p, onHand: p.onHand + (held.byProduct.get(p.id) ?? 0) }))
+            .filter((p) => p.onHand > 0),
+        ),
+      (err) => setError(errorMessage(err)),
+    )
+  const loadPurchases = (key: number, productId: string) =>
+    purchasesApi.listForProduct(productId).then(
+      (all) =>
+        update(key, {
+          purchases: all
+            .map((p) => ({ ...p, onHand: p.onHand + (held.byPurchase.get(p.id) ?? 0) }))
+            .filter((p) => p.onHand > 0),
+        }),
+      (err) => setError(errorMessage(err)),
+    )
   useEffect(() => {
     void loadProducts()
-    // Only active Customers can be chosen.
-    customersApi.list().then(setCustomers, (err) => setError(errorMessage(err)))
+    for (const line of lines) if (line.productId) void loadPurchases(line.key, line.productId)
+    // Only active Customers can be chosen, plus the one already on this Sale.
+    customersApi.list().then(
+      (all) =>
+        setCustomers(
+          sale?.customer && !all.some((c) => c.id === sale.customer!.id)
+            ? [...all, { ...sale.customer, phone: null, notes: null, disabled: true } as Customer]
+            : all,
+        ),
+      (err) => setError(errorMessage(err)),
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
   }, [])
 
   /** Creates a Customer by name without leaving the Sale; phone and notes can be added later. */
@@ -64,17 +116,10 @@ export function RecordSaleForm({ onRecorded }: { onRecorded: () => void }) {
     }
   }
 
-  const update = (key: number, change: Partial<DraftLine>) =>
-    setLines((all) => all.map((l) => (l.key === key ? { ...l, ...change } : l)))
-
   function chooseProduct(key: number, productId: string) {
     const product = products.find((p) => p.id === productId)
     update(key, { productId, salePrice: product?.suggestedPrice?.replace('.', ',') ?? '', purchases: [], quantities: {} })
-    if (!productId) return
-    purchasesApi.listForProduct(productId).then(
-      (all) => update(key, { purchases: all.filter((p) => p.onHand > 0) }),
-      (err) => setError(errorMessage(err)),
-    )
+    if (productId) void loadPurchases(key, productId)
   }
 
   const chosen = lines.filter((l) => l.productId)
@@ -95,10 +140,10 @@ export function RecordSaleForm({ onRecorded }: { onRecorded: () => void }) {
     )
     if (belowCost.length > 0) {
       const names = belowCost.map((l) => products.find((p) => p.id === l.productId)?.name).join(', ')
-      if (!confirm(`The Sale Price is below what you paid for: ${names}. Record the Sale anyway?`)) return
+      if (!confirm(`The Sale Price is below what you paid for: ${names}. Save the Sale anyway?`)) return
     }
     try {
-      await salesApi.record({
+      const input = {
         soldOn,
         customerId: customerId || null,
         lines: chosen.map((l) => ({
@@ -108,10 +153,16 @@ export function RecordSaleForm({ onRecorded }: { onRecorded: () => void }) {
             .filter((p) => Number(l.quantities[p.id]) > 0)
             .map((p) => ({ purchaseId: p.id, quantity: Number(l.quantities[p.id]) })),
         })),
-      })
+      }
+      if (sale) {
+        await salesApi.update(sale.id, input)
+        onSaved()
+        return
+      }
+      await salesApi.record(input)
       setLines([emptyLine()])
       setCustomerId('')
-      onRecorded()
+      onSaved()
       void loadProducts()
     } catch (err) {
       setError(errorMessage(err))
@@ -120,7 +171,7 @@ export function RecordSaleForm({ onRecorded }: { onRecorded: () => void }) {
 
   return (
     <form className="panel" onSubmit={onSubmit}>
-      <h3>Record a Sale</h3>
+      <h3>{sale ? 'Edit Sale' : 'Record a Sale'}</h3>
       {products.length === 0 ? (
         <p className="hint">No Product has units On Hand to sell.</p>
       ) : (
@@ -248,8 +299,13 @@ export function RecordSaleForm({ onRecorded }: { onRecorded: () => void }) {
               <strong>{totalCents === null ? 'enter the prices' : formatMoney(centsToMoney(totalCents))}</strong>
             </p>
             <button type="submit" disabled={totalUnits === 0}>
-              Record Sale
+              {sale ? 'Save' : 'Record Sale'}
             </button>
+            {onCancel && (
+              <button type="button" className="link" onClick={onCancel}>
+                Cancel
+              </button>
+            )}
           </div>
         </>
       )}

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { PositiveMoney } from '../core/money.js';
 import { CurrentInventoryActor, type InventoryActor } from '../core/owner.js';
@@ -42,5 +42,20 @@ export class SalesController {
   @Post()
   record(@CurrentInventoryActor() actor: InventoryActor, @Body({ schema: SaleBody }) body: z.infer<typeof SaleBody>): Promise<Sale> {
     return this.sales.recordSale(actor, body);
+  }
+
+  @Put(':id')
+  update(
+    @CurrentInventoryActor() actor: InventoryActor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: SaleBody }) body: z.infer<typeof SaleBody>,
+  ): Promise<Sale> {
+    return this.sales.updateSale(actor, id, body);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  delete(@CurrentInventoryActor() actor: InventoryActor, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.sales.deleteSale(actor, id);
   }
 }

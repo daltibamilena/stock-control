@@ -38,36 +38,44 @@ export class SalesService {
    */
   async recordSale(actor: InventoryActor, input: NewSale): Promise<Sale> {
     const resellerId = await inventoryOwner(this.db.manager, actor);
-    const productIds = input.lines.map((l) => l.productId);
-    if (new Set(productIds).size !== productIds.length) {
-      throw new BadRequestException('Each Product can appear only once in a Sale');
-    }
+    refuseDuplicateProducts(input);
     return this.db.transaction(async (tx) => {
-      const customerId = input.customerId ?? null;
-      if (customerId) await requireActiveCustomer(tx, resellerId, customerId);
-      const productOf = await lockAndCheckStock(tx, resellerId, input.lines.flatMap((l) => l.parts));
-      for (const line of input.lines) {
-        if (line.parts.some((part) => productOf.get(part.purchaseId) !== line.productId)) {
-          throw new BadRequestException('A Sale Line can only take from Purchases of its own Product');
-        }
-      }
-      const sale = await tx.getRepository(SaleEntity).save({ resellerId, soldOn: input.soldOn, customerId });
-      for (const line of input.lines) {
-        const saved = await tx
-          .getRepository(SaleLineEntity)
-          .save({ saleId: sale.id, productId: line.productId, salePrice: line.salePrice });
-        await tx.getRepository(StockExitEntity).save(
-          line.parts.map((part) => ({
-            purchaseId: part.purchaseId,
-            quantity: part.quantity,
-            exitedOn: input.soldOn,
-            reason: 'sold' as const,
-            saleLineId: saved.id,
-          })),
-        );
-      }
+      if (input.customerId) await requireActiveCustomer(tx, resellerId, input.customerId);
+      const sale = await tx.getRepository(SaleEntity).save({ resellerId, soldOn: input.soldOn, customerId: input.customerId ?? null });
+      await writeLines(tx, resellerId, sale.id, input);
       const [recorded] = await loadSales(tx, resellerId, [sale.id]);
       return recorded;
+    });
+  }
+
+  /**
+   * Replaces a Sale as a whole: date, Customer, and lines with their parts.
+   * The old Stock Exits go first, so units they held count as On Hand when
+   * the new parts are checked under the Purchase lock. All or nothing.
+   */
+  async updateSale(actor: InventoryActor, id: string, input: NewSale): Promise<Sale> {
+    const resellerId = await inventoryOwner(this.db.manager, actor);
+    refuseDuplicateProducts(input);
+    return this.db.transaction(async (tx) => {
+      const sale = await lockOwnedSale(tx, resellerId, id);
+      const customerId = input.customerId ?? null;
+      // A Customer Disabled since the Sale can stay on it; only a newly chosen one must be active.
+      if (customerId && customerId !== sale.customerId) await requireActiveCustomer(tx, resellerId, customerId);
+      await removeLines(tx, id);
+      await tx.getRepository(SaleEntity).update(id, { soldOn: input.soldOn, customerId });
+      await writeLines(tx, resellerId, id, input);
+      const [updated] = await loadSales(tx, resellerId, [id]);
+      return updated;
+    });
+  }
+
+  /** Deletes a Sale with its lines and Stock Exits; their units are back On Hand. */
+  async deleteSale(actor: InventoryActor, id: string): Promise<void> {
+    const resellerId = await inventoryOwner(this.db.manager, actor);
+    await this.db.transaction(async (tx) => {
+      await lockOwnedSale(tx, resellerId, id);
+      await removeLines(tx, id);
+      await tx.getRepository(SaleEntity).delete(id);
     });
   }
 
@@ -80,6 +88,50 @@ export class SalesService {
     const [sale] = await loadSales(this.db.manager, await inventoryOwner(this.db.manager, actor), [id]);
     if (!sale) throw new NotFoundException('Sale not found');
     return sale;
+  }
+}
+
+function refuseDuplicateProducts(input: NewSale): void {
+  const productIds = input.lines.map((l) => l.productId);
+  if (new Set(productIds).size !== productIds.length) {
+    throw new BadRequestException('Each Product can appear only once in a Sale');
+  }
+}
+
+/** Locks the Sale row so two edits of one Sale run one after the other; another Reseller's is not found. */
+async function lockOwnedSale(tx: EntityManager, resellerId: string, id: string): Promise<SaleEntity> {
+  const sale = await tx.getRepository(SaleEntity).findOne({ where: { id, resellerId }, lock: { mode: 'pessimistic_write' } });
+  if (!sale) throw new NotFoundException('Sale not found');
+  return sale;
+}
+
+async function removeLines(tx: EntityManager, saleId: string): Promise<void> {
+  await tx.query(
+    `DELETE FROM stock_exits WHERE sale_line_id IN (SELECT id FROM sale_lines WHERE sale_id = $1)`,
+    [saleId],
+  );
+  await tx.getRepository(SaleLineEntity).delete({ saleId });
+}
+
+/** Checks the parts under the Purchase lock, then writes each line and its Stock Exits. */
+async function writeLines(tx: EntityManager, resellerId: string, saleId: string, input: NewSale): Promise<void> {
+  const productOf = await lockAndCheckStock(tx, resellerId, input.lines.flatMap((l) => l.parts));
+  for (const line of input.lines) {
+    if (line.parts.some((part) => productOf.get(part.purchaseId) !== line.productId)) {
+      throw new BadRequestException('A Sale Line can only take from Purchases of its own Product');
+    }
+  }
+  for (const line of input.lines) {
+    const saved = await tx.getRepository(SaleLineEntity).save({ saleId, productId: line.productId, salePrice: line.salePrice });
+    await tx.getRepository(StockExitEntity).save(
+      line.parts.map((part) => ({
+        purchaseId: part.purchaseId,
+        quantity: part.quantity,
+        exitedOn: input.soldOn,
+        reason: 'sold' as const,
+        saleLineId: saved.id,
+      })),
+    );
   }
 }
 

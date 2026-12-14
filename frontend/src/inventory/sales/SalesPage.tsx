@@ -3,7 +3,7 @@ import { customersApi, type Customer } from '../customers/api'
 import { formatDate, formatMoney } from '../../shared/format'
 import { errorMessage } from '../../shared/http'
 import { salesApi, type Sale } from './api'
-import { RecordSaleForm } from './RecordSaleForm'
+import { SaleForm } from './SaleForm'
 import { SaleDetail } from './SaleDetail'
 
 /** The Reseller's Sales, newest first, with a form to record one. */
@@ -36,8 +36,8 @@ export function SalesPage() {
   return (
     <section className="stack">
       <h2>Sales</h2>
-      <RecordSaleForm
-        onRecorded={() => {
+      <SaleForm
+        onSaved={() => {
           void reload()
           void loadCustomers()
         }}
