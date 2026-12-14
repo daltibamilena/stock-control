@@ -97,9 +97,6 @@ export function StockExitsPage() {
                   {e.sale ? (
                     // A Sale owns its Stock Exits: they change through the Sale.
                     <small>Part of a Sale</small>
-                  ) : e.reason === 'sold' ? (
-                    // Sold before Sales existed; these become Sales in a later step.
-                    <small>Sold before Sales</small>
                   ) : (
                     <>
                       <button className="link" onClick={() => setEditing(e)}>

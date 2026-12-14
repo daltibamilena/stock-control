@@ -4,10 +4,10 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A migration turns each standalone Stock Exit with the reason sold into a Sale with one Sale Line owning that exit, with no Customer and no Sale Price.
-- [ ] On Hand is unchanged by the migration.
-- [ ] Sales with a missing price show "price missing", and their total shows as incomplete.
-- [ ] Filling in the Sale Price through the Sale's edit completes it.
-- [ ] A test seeds exits with the reason sold, runs the migration and reads them back as Sales.
+- [x] A migration turns each standalone Stock Exit with the reason sold into a Sale with one Sale Line owning that exit, with no Customer and no Sale Price.
+- [x] On Hand is unchanged by the migration.
+- [x] Sales with a missing price show "price missing", and their total shows as incomplete.
+- [x] Filling in the Sale Price through the Sale's edit completes it.
+- [x] A test seeds exits with the reason sold, runs the migration and reads them back as Sales.
