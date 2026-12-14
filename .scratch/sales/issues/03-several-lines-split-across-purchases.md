@@ -4,11 +4,11 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A Sale can have several Sale Lines; the same Product can't appear twice in one Sale.
-- [ ] A Sale Line can take units from several Purchases, creating one Stock Exit per Purchase, all at the line's Sale Price.
-- [ ] If any part of any line doesn't fit its Purchase's On Hand, nothing is recorded.
-- [ ] Purchases are locked in a fixed order, so overlapping Sales and Stock Exits can't deadlock or overdraw.
-- [ ] A Sale's total is quantity × Sale Price over its lines, shown in the list and on the Sale's page.
-- [ ] The Sale form lets the Reseller add lines and enter a quantity per Purchase, with a running total.
+- [x] A Sale can have several Sale Lines; the same Product can't appear twice in one Sale.
+- [x] A Sale Line can take units from several Purchases, creating one Stock Exit per Purchase, all at the line's Sale Price.
+- [x] If any part of any line doesn't fit its Purchase's On Hand, nothing is recorded.
+- [x] Purchases are locked in a fixed order, so overlapping Sales and Stock Exits can't deadlock or overdraw.
+- [x] A Sale's total is quantity × Sale Price over its lines, shown in the list and on the Sale's page.
+- [x] The Sale form lets the Reseller add lines and enter a quantity per Purchase, with a running total.

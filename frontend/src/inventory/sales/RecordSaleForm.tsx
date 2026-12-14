@@ -5,17 +5,35 @@ import { productsApi, type Product } from '../products/api'
 import { purchasesApi, type Purchase } from '../purchases/api'
 import { salesApi } from './api'
 
+/** A line being filled in: one Product, its price, and how many units leave from each Purchase. */
+interface DraftLine {
+  key: number
+  productId: string
+  salePrice: string
+  purchases: Purchase[]
+  quantities: Record<string, string>
+}
+
+let nextKey = 1
+const emptyLine = (): DraftLine => ({ key: nextKey++, productId: '', salePrice: '', purchases: [], quantities: {} })
+
+/** "39,90" or "39.90" as whole cents, so running totals stay exact; null if not a valid amount. */
+function toCents(amount: string): number | null {
+  const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(amount.trim())
+  return match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null
+}
+const centsToMoney = (cents: number) => `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`
+
+const unitsOf = (line: DraftLine) => Object.values(line.quantities).reduce((sum, q) => sum + (Number(q) || 0), 0)
+
 /**
- * Records a Sale of one Product from one Purchase the Reseller picks
- * (ADR 0001). The Sale Price starts at the Product's Suggested Price.
+ * Records a Sale: one line per Product, each taking units from the Purchases
+ * the Reseller picks (ADR 0001), at one Sale Price per unit that starts at
+ * the Product's Suggested Price. Saved all or nothing.
  */
 export function RecordSaleForm({ onRecorded }: { onRecorded: () => void }) {
   const [products, setProducts] = useState<Product[]>([])
-  const [productId, setProductId] = useState('')
-  const [purchases, setPurchases] = useState<Purchase[]>([])
-  const [purchaseId, setPurchaseId] = useState('')
-  const [quantity, setQuantity] = useState('1')
-  const [salePrice, setSalePrice] = useState('')
+  const [lines, setLines] = useState<DraftLine[]>([emptyLine()])
   const [soldOn, setSoldOn] = useState(today())
   const [error, setError] = useState<string | null>(null)
 
@@ -23,39 +41,51 @@ export function RecordSaleForm({ onRecorded }: { onRecorded: () => void }) {
     productsApi.list().then((all) => setProducts(all.filter((p) => p.onHand > 0)), (err) => setError(errorMessage(err)))
   useEffect(() => void loadProducts(), [])
 
-  function chooseProduct(id: string) {
-    setProductId(id)
-    setPurchaseId('')
-    setPurchases([])
-    const product = products.find((p) => p.id === id)
-    setSalePrice(product?.suggestedPrice?.replace('.', ',') ?? '')
-    if (!id) return
-    purchasesApi.listForProduct(id).then((all) => {
-      const available = all.filter((p) => p.onHand > 0)
-      setPurchases(available)
-      if (available.length === 1) setPurchaseId(available[0].id)
-    }, (err) => setError(errorMessage(err)))
+  const update = (key: number, change: Partial<DraftLine>) =>
+    setLines((all) => all.map((l) => (l.key === key ? { ...l, ...change } : l)))
+
+  function chooseProduct(key: number, productId: string) {
+    const product = products.find((p) => p.id === productId)
+    update(key, { productId, salePrice: product?.suggestedPrice?.replace('.', ',') ?? '', purchases: [], quantities: {} })
+    if (!productId) return
+    purchasesApi.listForProduct(productId).then(
+      (all) => update(key, { purchases: all.filter((p) => p.onHand > 0) }),
+      (err) => setError(errorMessage(err)),
+    )
   }
+
+  const chosen = lines.filter((l) => l.productId)
+  const totalUnits = chosen.reduce((sum, l) => sum + unitsOf(l), 0)
+  const totalCents = chosen.every((l) => toCents(l.salePrice) !== null)
+    ? chosen.reduce((sum, l) => sum + unitsOf(l) * toCents(l.salePrice)!, 0)
+    : null
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     setError(null)
-    const price = salePrice.trim().replace(',', '.')
-    const purchase = purchases.find((p) => p.id === purchaseId)
-    if (purchase && Number(price) < Number(purchase.unitCost)) {
-      const ok = confirm(`This is below what you paid (${formatMoney(purchase.unitCost)} each). Record the Sale anyway?`)
-      if (!ok) return
+    if (chosen.length === 0 || chosen.some((l) => unitsOf(l) === 0)) {
+      setError('Each Product needs at least one unit from a Purchase.')
+      return
+    }
+    const belowCost = chosen.filter((l) =>
+      l.purchases.some((p) => Number(l.quantities[p.id]) > 0 && toCents(l.salePrice)! < toCents(p.unitCost)!),
+    )
+    if (belowCost.length > 0) {
+      const names = belowCost.map((l) => products.find((p) => p.id === l.productId)?.name).join(', ')
+      if (!confirm(`The Sale Price is below what you paid for: ${names}. Record the Sale anyway?`)) return
     }
     try {
       await salesApi.record({
         soldOn,
-        lines: [{ productId, salePrice: price, parts: [{ purchaseId, quantity: Number(quantity) }] }],
+        lines: chosen.map((l) => ({
+          productId: l.productId,
+          salePrice: centsToMoney(toCents(l.salePrice)!),
+          parts: l.purchases
+            .filter((p) => Number(l.quantities[p.id]) > 0)
+            .map((p) => ({ purchaseId: p.id, quantity: Number(l.quantities[p.id]) })),
+        })),
       })
-      setProductId('')
-      setPurchaseId('')
-      setPurchases([])
-      setQuantity('1')
-      setSalePrice('')
+      setLines([emptyLine()])
       onRecorded()
       void loadProducts()
     } catch (err) {
@@ -63,58 +93,101 @@ export function RecordSaleForm({ onRecorded }: { onRecorded: () => void }) {
     }
   }
 
-  const purchase = purchases.find((p) => p.id === purchaseId)
   return (
     <form className="panel" onSubmit={onSubmit}>
       <h3>Record a Sale</h3>
       {products.length === 0 ? (
         <p className="hint">No Product has units On Hand to sell.</p>
       ) : (
-        <div className="row">
-          <label>
-            Product
-            <select required value={productId} onChange={(e) => chooseProduct(e.target.value)}>
-              <option value="">Choose…</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} · {p.onHand} On Hand
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            From Purchase
-            <select required value={purchaseId} onChange={(e) => setPurchaseId(e.target.value)} disabled={!productId}>
-              <option value="">Choose…</option>
-              {purchases.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {formatDate(p.purchasedOn)} · {formatMoney(p.unitCost)} each · {p.onHand} On Hand
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Quantity
-            <input
-              type="number"
-              min={1}
-              max={purchase?.onHand}
-              step={1}
-              required
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-            />
-          </label>
-          <label>
-            Sale Price (R$)
-            <input inputMode="decimal" required placeholder="0,00" value={salePrice} onChange={(e) => setSalePrice(e.target.value)} />
-          </label>
-          <label>
-            Date
-            <input type="date" required value={soldOn} onChange={(e) => setSoldOn(e.target.value)} />
-          </label>
-          <button type="submit">Record</button>
-        </div>
+        <>
+          {lines.map((line, index) => {
+            const taken = new Set(lines.filter((l) => l.key !== line.key).map((l) => l.productId))
+            return (
+              <div key={line.key} className="sale-line">
+                <div className="row">
+                  <label>
+                    Product
+                    <select required value={line.productId} onChange={(e) => chooseProduct(line.key, e.target.value)}>
+                      <option value="">Choose…</option>
+                      {products
+                        .filter((p) => !taken.has(p.id))
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} · {p.onHand} On Hand
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <label>
+                    Sale Price per unit (R$)
+                    <input
+                      inputMode="decimal"
+                      required
+                      placeholder="0,00"
+                      value={line.salePrice}
+                      onChange={(e) => update(line.key, { salePrice: e.target.value })}
+                    />
+                  </label>
+                  {lines.length > 1 && (
+                    <button type="button" className="link danger" onClick={() => setLines(lines.filter((l) => l.key !== line.key))}>
+                      Remove line {index + 1}
+                    </button>
+                  )}
+                </div>
+                {line.purchases.length > 0 && (
+                  <table className="compact">
+                    <thead>
+                      <tr>
+                        <th>Purchase</th>
+                        <th className="num">Unit Cost</th>
+                        <th className="num">On Hand</th>
+                        <th className="num">Taking</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {line.purchases.map((p) => (
+                        <tr key={p.id}>
+                          <td>{formatDate(p.purchasedOn)}</td>
+                          <td className="num">{formatMoney(p.unitCost)}</td>
+                          <td className="num">{p.onHand}</td>
+                          <td className="num">
+                            <input
+                              aria-label={`Units from the Purchase of ${formatDate(p.purchasedOn)}`}
+                              type="number"
+                              min={0}
+                              max={p.onHand}
+                              step={1}
+                              value={line.quantities[p.id] ?? ''}
+                              onChange={(e) => update(line.key, { quantities: { ...line.quantities, [p.id]: e.target.value } })}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            )
+          })}
+          <div className="row">
+            {chosen.length < products.length && (
+              <button type="button" className="secondary" onClick={() => setLines([...lines, emptyLine()])}>
+                Add another Product
+              </button>
+            )}
+            <label>
+              Date
+              <input type="date" required value={soldOn} onChange={(e) => setSoldOn(e.target.value)} />
+            </label>
+            <p className="sale-total">
+              {totalUnits} {totalUnits === 1 ? 'unit' : 'units'} ·{' '}
+              <strong>{totalCents === null ? 'enter the prices' : formatMoney(centsToMoney(totalCents))}</strong>
+            </p>
+            <button type="submit" disabled={totalUnits === 0}>
+              Record Sale
+            </button>
+          </div>
+        </>
       )}
       {error && <p className="error" role="alert">{error}</p>}
     </form>
