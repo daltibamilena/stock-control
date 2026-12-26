@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { formatDate, formatMoney } from '../../shared/format'
 import { errorMessage } from '../../shared/http'
 import { salesApi, type Sale } from './api'
-import { instagramText } from './instagram'
+import { whatsappText } from './whatsapp'
 import { SaleForm } from './SaleForm'
 
 /** One Sale: its lines and the Purchases their units came from. */
@@ -106,10 +106,10 @@ export function SaleDetail({ saleId, onBack }: { saleId: string; onBack: () => v
             </tbody>
           </table>
           <div className="panel">
-            <h3>Text for Instagram</h3>
-            <textarea readOnly rows={sale.lines.length + 3} value={instagramText(sale)} onFocus={(e) => e.target.select()} />
+            <h3>Text for WhatsApp</h3>
+            <textarea readOnly rows={sale.lines.length + 9} value={whatsappText(sale)} onFocus={(e) => e.target.select()} />
             <div className="row">
-              <button type="button" className="secondary" onClick={() => void copyText(instagramText(sale))}>
+              <button type="button" className="secondary" onClick={() => void copyText(whatsappText(sale))}>
                 {copied ? 'Copied!' : 'Copy text'}
               </button>
             </div>
