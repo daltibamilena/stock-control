@@ -153,6 +153,8 @@ interface Row {
   line_id: string;
   product_id: string;
   product_name: string;
+  supplier_name: string;
+  product_type_name: string;
   sale_price: string | null;
   exit_id: string;
   quantity: number;
@@ -169,13 +171,15 @@ async function loadSales(em: EntityManager, resellerId: string, ids?: string[], 
     's.reseller_id = $1 AND ($2::uuid[] IS NULL OR s.id = ANY($2::uuid[])) AND ($3::uuid IS NULL OR s.customer_id = $3::uuid)';
   const rows: Row[] = await em.query(
     `SELECT s.id AS sale_id, to_char(s.sold_on, 'YYYY-MM-DD') AS sold_on, c.id AS customer_id, c.name AS customer_name,
-            l.id AS line_id, pr.id AS product_id, pr.name AS product_name, l.sale_price::text AS sale_price,
+            l.id AS line_id, pr.id AS product_id, pr.name AS product_name, su.name AS supplier_name, pt.name AS product_type_name, l.sale_price::text AS sale_price,
             e.id AS exit_id, e.quantity, p.id AS purchase_id, to_char(p.purchased_on, 'YYYY-MM-DD') AS purchased_on,
             p.unit_cost::text AS unit_cost
        FROM sales s
        LEFT JOIN customers c ON c.id = s.customer_id
        JOIN sale_lines l ON l.sale_id = s.id
        JOIN products pr ON pr.id = l.product_id
+       JOIN suppliers su ON su.id = pr.supplier_id
+       JOIN product_types pt ON pt.id = pr.product_type_id
        JOIN stock_exits e ON e.sale_line_id = l.id
        JOIN purchases p ON p.id = e.purchase_id
       WHERE ${where}
@@ -204,7 +208,7 @@ async function loadSales(em: EntityManager, resellerId: string, ids?: string[], 
     }
     let line = lines.get(r.line_id);
     if (!line) {
-      line = { id: r.line_id, product: { id: r.product_id, name: r.product_name }, salePrice: r.sale_price, quantity: 0, parts: [] };
+      line = { id: r.line_id, product: { id: r.product_id, name: r.product_name, supplier: r.supplier_name, productType: r.product_type_name }, salePrice: r.sale_price, quantity: 0, parts: [] };
       lines.set(r.line_id, line);
       sale.lines.push(line);
     }

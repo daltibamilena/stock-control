@@ -44,7 +44,7 @@ export class SaleLineEntity {
 
 export interface SaleLine {
   id: string;
-  product: { id: string; name: string };
+  product: { id: string; name: string; supplier: string; productType: string };
   /** Per unit; null means "price missing". */
   salePrice: Money | null;
   quantity: number;

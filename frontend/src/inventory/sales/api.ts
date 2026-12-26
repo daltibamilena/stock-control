@@ -3,7 +3,7 @@ import { request, type Money } from '../../shared/http'
 /** One Product within a Sale, at one Sale Price per unit. */
 export interface SaleLine {
   id: string
-  product: { id: string; name: string }
+  product: { id: string; name: string; supplier: string; productType: string }
   /** Per unit; null means "price missing". */
   salePrice: Money | null
   quantity: number

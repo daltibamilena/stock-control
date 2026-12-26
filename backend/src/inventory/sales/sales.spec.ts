@@ -65,7 +65,7 @@ describe('Recording a Sale', () => {
       lines: [
         {
           id: expect.any(String),
-          product: { id: essencial.id, name: 'Essencial' },
+          product: { id: essencial.id, name: 'Essencial', supplier: 'Natura', productType: 'Perfume' },
           salePrice: '45.00',
           quantity: 3,
           parts: [

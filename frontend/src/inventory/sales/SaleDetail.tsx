@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { formatDate, formatMoney } from '../../shared/format'
 import { errorMessage } from '../../shared/http'
 import { salesApi, type Sale } from './api'
+import { instagramText } from './instagram'
 import { SaleForm } from './SaleForm'
 
 /** One Sale: its lines and the Purchases their units came from. */
@@ -9,6 +10,7 @@ export function SaleDetail({ saleId, onBack }: { saleId: string; onBack: () => v
   const [sale, setSale] = useState<Sale | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   const load = () => salesApi.get(saleId).then(setSale, (err) => setError(errorMessage(err)))
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the Sale changes
@@ -21,6 +23,16 @@ export function SaleDetail({ saleId, onBack }: { saleId: string; onBack: () => v
       onBack()
     } catch (err) {
       setError(errorMessage(err))
+    }
+  }
+
+  async function copyText(text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setError('Could not copy; select the text and copy it instead.')
     }
   }
 
@@ -93,6 +105,15 @@ export function SaleDetail({ saleId, onBack }: { saleId: string; onBack: () => v
               )}
             </tbody>
           </table>
+          <div className="panel">
+            <h3>Text for Instagram</h3>
+            <textarea readOnly rows={sale.lines.length + 3} value={instagramText(sale)} onFocus={(e) => e.target.select()} />
+            <div className="row">
+              <button type="button" className="secondary" onClick={() => void copyText(instagramText(sale))}>
+                {copied ? 'Copied!' : 'Copy text'}
+              </button>
+            </div>
+          </div>
         </>
       )}
     </section>
